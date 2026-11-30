@@ -1,0 +1,61 @@
+name: Publish Yugen electricity Phase 1
+
+on:
+  push:
+    branches:
+      - release/electricity-phase1
+
+permissions:
+  contents: write
+
+jobs:
+  prerelease:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out release sources
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android build tools
+        run: echo "$ANDROID_HOME/build-tools/34.0.0" >> "$GITHUB_PATH"
+
+      - name: Compile and package the desktop and Android mod
+        run: |
+          chmod +x ./gradlew
+          ./gradlew deploy --no-daemon
+          test -s build/libs/yugen.jar
+
+      - name: Publish prerelease with downloadable JAR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_COMMIT: 8c0ce08a527e3d982cfea606aa990a2529626c6e
+        run: |
+          cat > release-notes.md <<'NOTES'
+          Yugen Electricity Phase 1, Java 17 and Mindustry v160.8
+
+          This is an experimental test build of the initial Yugen electricity system.
+
+          Includes:
+          - Configurable Yugen Power Source with power/s and Impelles
+          - Manual Yugen Power Nodes and independent electrical networks
+          - Yugen Silicon Smelter requiring 30 power/s and 5-20 Imp
+          - Native vanilla sprites and basic status displays
+
+          GitHub Actions verifies compilation and jar packaging, not in-game
+          behavior. Save/load, multiplayer, and gameplay still need testing.
+
+          Download yugen.jar below, then import it from Mindustry's Mods menu.
+          NOTES
+
+          gh release create v0.1.0-electricity-phase1 \
+            build/libs/yugen.jar \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$SOURCE_COMMIT" \
+            --title "Yugen v0.1.0 | Electricity Phase 1" \
+            --notes-file release-notes.md \
+            --prerelease
