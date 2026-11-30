@@ -1,0 +1,61 @@
+name: Publish Yugen v0.1.2 UI polish
+
+on:
+  push:
+    branches:
+      - release/electricity-ui-0.1.2
+
+permissions:
+  contents: write
+
+jobs:
+  prerelease:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out updated mod
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android build tools
+        run: echo "$ANDROID_HOME/build-tools/34.0.0" >> "$GITHUB_PATH"
+
+      - name: Compile and package Yugen
+        run: |
+          chmod +x ./gradlew
+          ./gradlew deploy --no-daemon
+          test -s build/libs/yugen.jar
+
+      - name: Publish prerelease with downloadable JAR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_COMMIT: 2c2d7a38537f613337da5e42bbbfb2402dbe8b39
+        run: |
+          cat > release-notes.md <<'NOTES'
+          Yugen v0.1.2, electrical UI polish
+
+          Changes since v0.1.1:
+          - Black background behind Power Source configuration UI
+          - Smelter bars show current power and Impelles without requirements text
+          - Electrical requirements are in block descriptions
+          - Proper localized names for Yugen Source, Node, and Silicon Smelter
+          - Vanilla sprites reused as build-menu icons for all three blocks
+
+          Requires Mindustry v160.8
+          Download yugen.jar below and import it through Mindustry Mods
+
+          Experimental test build. GitHub Actions verifies compilation and
+          packaging; graphical behavior still needs in-game testing.
+          NOTES
+
+          gh release create v0.1.2-electricity-ui \
+            build/libs/yugen.jar \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$SOURCE_COMMIT" \
+            --title "Yugen v0.1.2 | Electrical UI Polish" \
+            --notes-file release-notes.md \
+            --prerelease
