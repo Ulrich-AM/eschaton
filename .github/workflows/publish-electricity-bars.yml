@@ -1,0 +1,63 @@
+name: Publish Yugen 0.1.1 UI update
+
+on:
+  push:
+    branches:
+      - release/electricity-bars-0.1.1
+
+permissions:
+  contents: write
+
+jobs:
+  prerelease:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out UI update
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android build tools
+        run: echo "$ANDROID_HOME/build-tools/34.0.0" >> "$GITHUB_PATH"
+
+      - name: Compile and package Yugen
+        run: |
+          chmod +x ./gradlew
+          ./gradlew deploy --no-daemon
+          test -s build/libs/yugen.jar
+
+      - name: Publish pre-release with JAR attached
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_COMMIT: 872fcf710aa30e21ac2002e5c18618dc0ac94143
+        run: |
+          cat > release-notes.md <<'NOTES'
+          Yugen v0.1.1, Electricity UI bars update
+
+          This build is a small UI update to the Phase 1 electrical prototype.
+
+          Changes:
+          - Separate Power and Impelles bars on the Yugen Silicon Smelter
+          - Separate network Power and Impelles bars on the Yugen Power Node
+          - Preserve the smelter operating status and node connection bars
+          - Mod version updated to 0.1.1
+
+          Requires Mindustry v160.8 or later within the compatible v160 series
+
+          Download yugen.jar below and import it in Mindustry's Mods menu
+
+          This is still a prerelease prototype. Compilation and packaging are
+          verified through GitHub Actions; in-game functionality is not yet tested.
+          NOTES
+
+          gh release create v0.1.1-electricity-bars \
+            build/libs/yugen.jar \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$SOURCE_COMMIT" \
+            --title "Yugen v0.1.1 | Separate Electrical Bars" \
+            --notes-file release-notes.md \
+            --prerelease
