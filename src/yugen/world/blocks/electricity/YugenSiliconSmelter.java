@@ -2,12 +2,9 @@ package yugen.world.blocks.electricity;
 
 import arc.Core;
 import arc.graphics.Color;
-import arc.scene.ui.layout.Table;
 import mindustry.content.Blocks;
 import mindustry.content.Items;
-import mindustry.gen.Building;
 import mindustry.graphics.Pal;
-import mindustry.type.ItemStack;
 import mindustry.ui.Bar;
 import mindustry.world.Block;
 import mindustry.world.blocks.production.GenericCrafter;

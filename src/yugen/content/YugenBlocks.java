@@ -6,7 +6,7 @@ import mindustry.gen.Sounds;
 import mindustry.type.ItemStack;
 import mindustry.world.Block;
 import mindustry.world.meta.BuildVisibility;
-import mindustry.world.meta.Category;
+import mindustry.type.Category;
 import yugen.world.blocks.electricity.YugenPowerNode;
 import yugen.world.blocks.electricity.YugenPowerSource;
 import yugen.world.blocks.electricity.YugenSiliconSmelter;
@@ -44,6 +44,7 @@ public final class YugenBlocks{
 
             //intentionally no vanilla consumePower call
             hasPower = false;
+            canOverdrive = false;
             requiredPowerPerSecond = 30;
             minimumVoltage = 5;
             maximumVoltage = 20;

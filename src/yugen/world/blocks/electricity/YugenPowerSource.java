@@ -1,7 +1,5 @@
 package yugen.world.blocks.electricity;
 
-import arc.Core;
-import arc.graphics.g2d.TextureRegion;
 import arc.math.geom.Point2;
 import arc.scene.ui.TextField;
 import arc.scene.ui.layout.Table;
@@ -14,7 +12,6 @@ import mindustry.world.Block;
 import mindustry.world.meta.Env;
 import mindustry.graphics.Pal;
 import yugen.systems.electricity.ElectricalDevice;
-import yugen.systems.electricity.ElectricalNetwork;
 import yugen.systems.electricity.ElectricalNetworkManager;
 
 public class YugenPowerSource extends Block{
@@ -32,7 +29,7 @@ public class YugenPowerSource extends Block{
         canOverdrive = false;
         envEnabled = Env.any;
 
-        //Point2 is a built-in network-safe two-integer configuration payload
+        //point2 is a built-in pair of network-safe integer values
         config(Point2.class, (YugenPowerSourceBuild build, Point2 value) -> {
             if(value.x < 0 || value.x > maxPower || value.y < 0 || value.y > maxImpelles) return;
             build.powerPerSecond = value.x;

@@ -1,7 +1,6 @@
 package yugen.world.blocks.electricity;
 
 import arc.graphics.g2d.Draw;
-import arc.graphics.g2d.TextureRegion;
 import arc.math.Mathf;
 import arc.math.geom.Point2;
 import arc.struct.IntSeq;
@@ -13,7 +12,7 @@ import mindustry.gen.Building;
 import mindustry.graphics.Drawf;
 import mindustry.graphics.Layer;
 import mindustry.graphics.Pal;
-import mindustry.graphics.Renderer;
+import mindustry.core.Renderer;
 import mindustry.ui.Bar;
 import mindustry.world.Block;
 import mindustry.world.blocks.power.PowerNode;
