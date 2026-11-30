@@ -103,7 +103,8 @@ public class YugenPowerNode extends Block{
             Building target = Vars.world.build(position);
             if(!linkValid(target) || links.size >= maxNodes) return;
 
-            if(target instanceof YugenPowerNodeBuild node && node.links.size >= node.maxConnections()) return;
+            if(target instanceof YugenPowerNodeBuild node && node.links.size >= node.maxConnections()
+                && !node.links.contains(pos())) return;
             if(!ElectricalNetworkManager.canJoin(this, target)) return;
 
             links.add(position);

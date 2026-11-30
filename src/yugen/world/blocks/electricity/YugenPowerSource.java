@@ -86,6 +86,12 @@ public class YugenPowerSource extends Block{
         }
 
         @Override
+        public void onProximityUpdate(){
+            super.onProximityUpdate();
+            ElectricalNetworkManager.invalidate();
+        }
+
+        @Override
         public void onRemoved(){
             super.onRemoved();
             ElectricalNetworkManager.invalidate();
