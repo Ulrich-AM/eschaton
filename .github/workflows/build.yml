@@ -17,6 +17,7 @@ jobs:
           chmod +x ./gradlew
           ./gradlew deploy
       - uses: actions/upload-artifact@v4
+        continue-on-error: true
         with:
           name: yugen
           path: build/libs/yugen.jar
