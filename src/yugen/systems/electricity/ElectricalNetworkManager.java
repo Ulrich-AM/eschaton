@@ -27,6 +27,17 @@ public final class ElectricalNetworkManager{
         dirty = true;
     }
 
+    public static void disconnectRemoved(int position){
+        //tile coordinates can be reused by a different building in the same update
+        //remove the old edges instead of silently linking to the replacement
+        Groups.build.each(building -> {
+            if(building instanceof YugenPowerNodeBuild node){
+                node.links.removeValue(position);
+            }
+        });
+        invalidate();
+    }
+
     public static ElectricalNetwork network(Building building){
         return memberships.get(building);
     }

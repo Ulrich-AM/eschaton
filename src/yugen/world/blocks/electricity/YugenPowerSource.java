@@ -94,7 +94,7 @@ public class YugenPowerSource extends Block{
         @Override
         public void onRemoved(){
             super.onRemoved();
-            ElectricalNetworkManager.invalidate();
+            ElectricalNetworkManager.disconnectRemoved(pos());
         }
 
         @Override
