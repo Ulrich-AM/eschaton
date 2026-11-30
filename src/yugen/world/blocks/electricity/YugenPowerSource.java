@@ -8,6 +8,7 @@ import arc.util.io.Writes;
 import mindustry.content.Blocks;
 import mindustry.gen.Building;
 import mindustry.ui.Bar;
+import mindustry.ui.Styles;
 import mindustry.world.Block;
 import mindustry.world.meta.Env;
 import mindustry.graphics.Pal;
@@ -99,6 +100,10 @@ public class YugenPowerSource extends Block{
 
         @Override
         public void buildConfiguration(Table table){
+            //match the background of native building configuration panels
+            table.background(Styles.black8);
+            table.margin(8f);
+
             TextField powerField = new TextField(Integer.toString(powerPerSecond));
             TextField impellesField = new TextField(Integer.toString(impelles));
 

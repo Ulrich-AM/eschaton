@@ -21,6 +21,8 @@ public final class YugenBlocks{
             requirements(Category.power, BuildVisibility.sandboxOnly, ItemStack.with());
             alwaysUnlocked = true;
             size = 1;
+            fullOverride = "power-source";
+            generateIcons = false;
         }};
 
         powerNode = new YugenPowerNode("power-node"){{
@@ -29,6 +31,8 @@ public final class YugenBlocks{
             size = 1;
             maxNodes = 10;
             laserRange = 6f;
+            fullOverride = "power-node";
+            generateIcons = false;
         }};
 
         siliconSmelter = new YugenSiliconSmelter("silicon-smelter"){{
@@ -48,6 +52,8 @@ public final class YugenBlocks{
             requiredPowerPerSecond = 30;
             minimumVoltage = 5;
             maximumVoltage = 20;
+            fullOverride = "silicon-smelter";
+            generateIcons = false;
         }};
     }
 }

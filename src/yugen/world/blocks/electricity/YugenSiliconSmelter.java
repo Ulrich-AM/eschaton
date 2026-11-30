@@ -47,9 +47,7 @@ public class YugenSiliconSmelter extends GenericCrafter{
             () -> {
                 ElectricalNetwork network = ElectricalNetworkManager.network(building);
                 long available = network == null ? 0L : network.production;
-                long required = network == null ? requiredPowerPerSecond :
-                    Math.max(requiredPowerPerSecond, network.demand);
-                return "Power: " + available + "/" + required + " p/s";
+                return "Power: " + available + " p/s";
             },
             () -> Pal.powerBar,
             () -> {
@@ -64,7 +62,7 @@ public class YugenSiliconSmelter extends GenericCrafter{
                 ElectricalNetwork network = ElectricalNetworkManager.network(building);
                 String current = network == null || network.impelles < 0 ?
                     "none" : Integer.toString(network.impelles);
-                return "Impelles: " + current + " (need " + minimumVoltage + "-" + maximumVoltage + ")";
+                return "Impelles: " + current + (network == null || network.impelles < 0 ? "" : " Imp");
             },
             () -> {
                 ElectricalNetwork network = ElectricalNetworkManager.network(building);
