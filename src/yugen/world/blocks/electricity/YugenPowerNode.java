@@ -60,17 +60,30 @@ public class YugenPowerNode extends Block{
             () -> Pal.accent,
             () -> (float)((YugenPowerNodeBuild)building).links.size / maxNodes
         ));
-        addBar("yugen-network", building -> new Bar(
+        addBar("yugen-power", building -> new Bar(
             () -> {
                 ElectricalNetwork network = ElectricalNetworkManager.network(building);
-                return network == null ? "Network: disconnected" :
-                    "Imp: " + (network.impelles < 0 ? "none" : network.impelles) +
-                    " | Supply: " + network.production + "/s | Demand: " + network.demand + "/s";
+                if(network == null) return "Power: 0/0 p/s";
+                return "Power: " + network.production + "/" + network.demand + " p/s";
             },
             () -> Pal.powerBar,
             () -> {
                 ElectricalNetwork network = ElectricalNetworkManager.network(building);
                 return network == null ? 0f : network.satisfaction();
+            }
+        ));
+        addBar("yugen-impelles", building -> new Bar(
+            () -> {
+                ElectricalNetwork network = ElectricalNetworkManager.network(building);
+                return "Impelles: " + (network == null || network.impelles < 0 ?
+                    "none" : network.impelles + " Imp");
+            },
+            () -> Pal.accent,
+            //impelles is a potential rather than a stored quantity
+            //the bar indicates whether a source establishes a potential
+            () -> {
+                ElectricalNetwork network = ElectricalNetworkManager.network(building);
+                return network != null && network.impelles >= 0 ? 1f : 0f;
             }
         ));
     }

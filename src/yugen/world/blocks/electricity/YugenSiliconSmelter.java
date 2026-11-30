@@ -43,18 +43,39 @@ public class YugenSiliconSmelter extends GenericCrafter{
     @Override
     public void setBars(){
         super.setBars();
-        addBar("yugen-electricity", building -> new Bar(
+        addBar("yugen-power", building -> new Bar(
             () -> {
                 ElectricalNetwork network = ElectricalNetworkManager.network(building);
-                String current = network == null || network.impelles < 0 ?
-                    "none" : Integer.toString(network.impelles);
-                return "Power: " + requiredPowerPerSecond + "/s | Imp: " + current +
-                    " (required " + minimumVoltage + "-" + maximumVoltage + ")";
+                long available = network == null ? 0L : network.production;
+                long required = network == null ? requiredPowerPerSecond :
+                    Math.max(requiredPowerPerSecond, network.demand);
+                return "Power: " + available + "/" + required + " p/s";
             },
             () -> Pal.powerBar,
             () -> {
                 ElectricalNetwork network = ElectricalNetworkManager.network(building);
-                return network == null ? 0f : network.satisfaction();
+                if(network == null) return 0f;
+                long required = Math.max(requiredPowerPerSecond, network.demand);
+                return Math.min(1f, network.production / (float)required);
+            }
+        ));
+        addBar("yugen-impelles", building -> new Bar(
+            () -> {
+                ElectricalNetwork network = ElectricalNetworkManager.network(building);
+                String current = network == null || network.impelles < 0 ?
+                    "none" : Integer.toString(network.impelles);
+                return "Impelles: " + current + " (need " + minimumVoltage + "-" + maximumVoltage + ")";
+            },
+            () -> {
+                ElectricalNetwork network = ElectricalNetworkManager.network(building);
+                if(network == null || network.impelles < 0) return Color.gray;
+                return network.impelles >= minimumVoltage && network.impelles <= maximumVoltage ?
+                    Pal.accent : Color.scarlet;
+            },
+            () -> {
+                ElectricalNetwork network = ElectricalNetworkManager.network(building);
+                return network != null &&
+                    network.impelles >= minimumVoltage && network.impelles <= maximumVoltage ? 1f : 0f;
             }
         ));
         addBar("yugen-status", building -> new Bar(
