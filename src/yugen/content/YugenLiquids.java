@@ -1,10 +1,10 @@
 package yugen.content;
 
-/** Content registration. Keep implementation details in dedicated packages. */
+//register content here and keep behavior in dedicated classes
 public final class YugenLiquids{
     private YugenLiquids(){}
 
     public static void load(){
-        // Add content when a mechanic is ready to implement.
+        //add content when ready
     }
 }

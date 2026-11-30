@@ -4,7 +4,7 @@ import arc.util.Log;
 import mindustry.mod.Mod;
 import yugen.content.YugenContent;
 
-/** Main entry point for the Yugen mod. */
+//main entry point for yugen
 public class Yugen extends Mod{
     @Override
     public void loadContent(){

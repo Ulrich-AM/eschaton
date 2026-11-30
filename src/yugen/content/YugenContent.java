@@ -1,6 +1,6 @@
 package yugen.content;
 
-/** Explicit registration order for mod content. */
+//load content in dependency order
 public final class YugenContent{
     private YugenContent(){}
 
