@@ -1,0 +1,8 @@
+name: "yugen"
+displayName: "Yugen"
+author: "Ulrich-AM"
+main: "yugen.Yugen"
+description: "Yugen, a Java-based Mindustry mod focused on interconnected industrial systems and distinct factions."
+version: "0.1.0"
+minGameVersion: "160.3"
+java: true
