@@ -37,32 +37,31 @@ Avoid:
 float transfer = Math.min(pressureDifference * flowRate, availableVolume);
 ```
 
-## file behavior index
+## file behavior overview
 
-For substantial Java files containing multiple important behaviors, add a compact comment index at the very top of the file, before the package statement. The index should identify where each major behavior is implemented.
+For substantial Java files with several important behaviors, add a brief comment overview at the very top of the file, before the package statement. Use it as a table of contents describing the sequence of behaviors in the file rather than a list of line numbers.
 
-- use actual 1-based line numbers with inclusive start and end ranges
-- describe the behavior instead of merely repeating method names
-- group related lines into a few meaningful sections, not every tiny method
-- follow the same comment conventions: lowercase, no space after `//`, no periods or quotation marks
-- keep the index short and omit it for small files with only one obvious responsibility
-- calculate line numbers after the file is fully edited, including the index itself
-- whenever lines are added, removed, or moved, update every affected range before committing
-- never guess line ranges or leave known outdated references
-- if a section cannot be given a reliable line range, omit that entry until it can be verified
+- use the heading `//--- STUFF ---`
+- list major behaviors in the same order they appear in the file
+- do not include line numbers or line ranges
+- call out important functions or classes by name, such as `//(function renderEffects) render processing effects` or `//(class PressureNetwork) simulate connected pressure nodes`
+- use real function and class names when naming them in the overview
+- group related behavior, keeping the overview short and readable
+- follow the normal comment style: lowercase text, no space after `//`, no periods or quotation marks
+- omit the overview for small files with just one obvious purpose
+- update the overview when behavior is added, removed, renamed or reordered
+- do not substitute the overview for clear method names or comments explaining complex logic
 
-Example of the intended format (illustrative only, not real file references):
+Example:
 
 ```java
-//--- FILE MAP ---
-//lines 18-52: build the chemistry recipe selection ui
-//lines 54-102: validate and apply recipe configuration
-//lines 104-160: render the recipe processing effect
+//--- STUFF ---
+//build chemistry recipe selection ui
+//validate recipe configuration
+//(function renderEffects) render processing effects
 
 package yugen.world.blocks;
 ```
-
-Exact line ranges are useful as a navigation aid, but they must not replace clear class and method names or comments near complex logic.
 
 ## architecture
 
