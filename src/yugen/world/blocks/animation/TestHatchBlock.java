@@ -1,5 +1,5 @@
 //--- STUFF ---
-//load one shared assembly and two clips from packaged json assets
+//(function loadDefinitions) initialize shared json definitions before sprite loading
 //resolve the shared sprite renderer only on graphical clients
 //(class TestHatchBuild) keep each hatch playback state independent
 //persist gameplay target and animation position through block save data
@@ -45,23 +45,36 @@ public class TestHatchBlock extends Block{
         });
     }
 
+    private void loadDefinitions(){
+        if(assembly != null) return;
+
+        //mindustry calls load before init while preparing the mod sprite atlas
+        //parse shared definitions before constructing a renderer that uses them
+        AnimationAssembly parsed = AnimationAssetLoader.loadAssembly("test-hatch.assembly.json");
+        AnimationClip openClip = AnimationAssetLoader.loadClip("test-hatch-open.clip.json", parsed);
+        AnimationClip closeClip = AnimationAssetLoader.loadClip("test-hatch-close.clip.json", parsed);
+        ReversibleAnimation.validatePair(parsed, openClip, closeClip);
+
+        assembly = parsed;
+        opening = openClip;
+        closing = closeClip;
+    }
+
     @Override
     public void init(){
         super.init();
-        assembly = AnimationAssetLoader.loadAssembly("test-hatch.assembly.json");
-        opening = AnimationAssetLoader.loadClip("test-hatch-open.clip.json", assembly);
-        closing = AnimationAssetLoader.loadClip("test-hatch-close.clip.json", assembly);
-        //the validation happens at asset initialization, including on headless servers
-        ReversibleAnimation.validatePair(assembly, opening, closing);
+        //headless hosts still need animation definitions to update building state
+        loadDefinitions();
         updateClipRadius(12f);
     }
 
     @Override
     public void load(){
         super.load();
+        loadDefinitions();
         if(Vars.headless) return;
 
-        //texture regions are available here after the mod sprites are packed
+        //regions are resolved after shared definitions exist
         spriteRenderer = new SpriteAnimationRenderer(assembly);
         region = Core.atlas.find("yugen-test-hatch-base");
     }
