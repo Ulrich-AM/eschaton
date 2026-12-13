@@ -52,7 +52,7 @@ public class TestHatchBlock extends Block{
         opening = AnimationAssetLoader.loadClip("test-hatch-open.clip.json", assembly);
         closing = AnimationAssetLoader.loadClip("test-hatch-close.clip.json", assembly);
         //the validation happens at asset initialization, including on headless servers
-        new ReversibleAnimation(assembly, opening, closing);
+        ReversibleAnimation.validatePair(assembly, opening, closing);
         updateClipRadius(12f);
     }
 

@@ -1,5 +1,5 @@
 //--- STUFF ---
-//validate that forward and backward clips produce matching poses
+//(function validatePair) validate shared forward and backward clips once at load time
 //(function setTarget) switch clip direction without moving the visible pose
 //restore saved target and normalized state independently of rendering
 
@@ -11,6 +11,21 @@ public final class ReversibleAnimation{
     private boolean targetEnd;
 
     public ReversibleAnimation(AnimationAssembly assembly, AnimationClip forward, AnimationClip backward){
+        if(!forward.assemblyId.equals(assembly.id) || !backward.assemblyId.equals(assembly.id)
+            || forward.loop || backward.loop){
+            throw new IllegalArgumentException("reversible clips must target the same assembly and must not loop");
+        }
+        if(Math.abs(forward.durationTicks() - backward.durationTicks()) > 0.0001f){
+            throw new IllegalArgumentException("reversible clips must have matching durations");
+        }
+
+        this.forward = forward;
+        this.backward = backward;
+        this.player = new AnimationPlayer(assembly);
+        restore(false, 0f, false);
+    }
+
+    public static void validatePair(AnimationAssembly assembly, AnimationClip forward, AnimationClip backward){
         if(!forward.assemblyId.equals(assembly.id) || !backward.assemblyId.equals(assembly.id)
             || forward.loop || backward.loop){
             throw new IllegalArgumentException("reversible clips must target the same assembly and must not loop");
@@ -36,10 +51,6 @@ public final class ReversibleAnimation{
             }
         }
 
-        this.forward = forward;
-        this.backward = backward;
-        this.player = new AnimationPlayer(assembly);
-        restore(false, 0f, false);
     }
 
     public void setTarget(boolean end){
