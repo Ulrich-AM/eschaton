@@ -173,4 +173,35 @@ public class AnimationRuntimeTest{
         assertThrows(IllegalArgumentException.class,
             () -> AnimationAssetLoader.parseClip(clipSource.replace("\"keys\": [[0, 0], [36, 110]]", "\"keys\": [[36, 0], [12, 110]]"),"unordered.json",assembly()));
     }
+
+    @Test
+    void rejectsMismatchedReverseAnimations() throws Exception{
+        AnimationAssembly rig = assembly();
+        AnimationClip forward = clip(rig, "test-hatch-open.clip.json");
+        String mismatch = asset("test-hatch-close.clip.json").replace("[[0, 110], [36, 0]]", "[[0, 100], [36, 0]]");
+        AnimationClip backward = AnimationAssetLoader.parseClip(mismatch,"mismatch.json",rig);
+        assertThrows(IllegalArgumentException.class,
+            () -> ReversibleAnimation.validatePair(rig,forward,backward));
+    }
+
+    @Test
+    void multipleInstancesDoNotSharePlaybackState() throws Exception{
+        AnimationAssembly rig = assembly();
+        AnimationClip clip = clip(rig,"test-hatch-open.clip.json");
+        AnimationPlayer[] players = new AnimationPlayer[128];
+        for(int i = 0; i < players.length; i++){
+            players[i] = new AnimationPlayer(rig);
+            players[i].play(clip,0f,true);
+        }
+
+        for(int tick = 0; tick < 36; tick++){
+            for(int i = 0; i < players.length; i++){
+                if(i % 2 == 0) players[i].advance(1f);
+            }
+        }
+        assertEquals(1f,players[0].progress(),0.0001f);
+        assertEquals(0f,players[1].progress(),0.0001f);
+        assertSame(players[0].clip(),players[1].clip());
+        assertNotSame(players[0].pose,players[1].pose);
+    }
 }
