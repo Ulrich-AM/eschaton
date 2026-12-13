@@ -111,3 +111,12 @@ This is also a proposed subsystem, not an established file format or an implemen
 - share immutable clip/keyframe definitions and keep runtime animation state per building or unit; prevent unnecessary per-frame allocations
 - plan a separate external timeline editor with scrubbing, keyframe editing, preview of 2d/3d assemblies, and export of validated animation data; keep the editor out of the shipped mod
 - prioritize an initial proof of concept: opening and closing a silo hatch on a short timeline, followed by multi-part turret or factory animation
+
+### animation implementation and authoring notes
+
+- implement and validate the timeline playback runtime before building the full external editor; use the runtime format as the editor export contract
+- organize animation clips as separate assets, grouped by content or reusable assembly; keep keyframe tracks and interpolation data out of Java gameplay classes
+- allow authoring in frames at a declared fps, but evaluate playback using elapsed game time rather than rendered frame count
+- external editor should support timeline scrubbing, keyframe curves, playback controls, and a preview viewport for actual sprite and mesh assemblies
+- first prove opening and closing a hinged hatch using external tracks, then test interrupted/reversed playback and multi-part animations
+- exact schema, editor language, and asset paths remain undecided; examples are illustrative rather than binding APIs
