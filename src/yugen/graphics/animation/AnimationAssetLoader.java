@@ -57,7 +57,7 @@ public final class AnimationAssetLoader{
 
     private static String requiredString(JsonValue parent, String field, String context){
         JsonValue value = parent.get(field);
-        if(value == null || !value.isString() || value.asString().isBlank()){
+        if(value == null || !value.isString() || value.asString().trim().isEmpty()){
             throw new IllegalArgumentException(context + ": missing string " + field);
         }
         return value.asString();
@@ -89,7 +89,7 @@ public final class AnimationAssetLoader{
                 JsonValue raw = raws.get(i);
                 String name = requiredString(raw, "id", id);
                 String parent = raw.getString("parent", "");
-                Integer parentIndex = parent.isBlank() ? -1 : ids.get(parent);
+                Integer parentIndex = parent.trim().isEmpty() ? -1 : ids.get(parent);
                 if(parentIndex == null){
                     throw new IllegalArgumentException(name + ": unknown parent " + parent);
                 }

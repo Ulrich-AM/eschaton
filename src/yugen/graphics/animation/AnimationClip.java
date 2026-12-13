@@ -71,7 +71,7 @@ public final class AnimationClip{
 
     public AnimationClip(String id, String assemblyId, float durationFrames, float fps,
                          float speed, boolean loop, Track[] tracks){
-        if(id == null || id.isBlank() || assemblyId == null || assemblyId.isBlank()
+        if(id == null || id.trim().isEmpty() || assemblyId == null || assemblyId.trim().isEmpty()
             || !Float.isFinite(durationFrames) || durationFrames <= 0f
             || !Float.isFinite(fps) || fps <= 0f || fps > 240f
             || !Float.isFinite(speed) || speed <= 0f){

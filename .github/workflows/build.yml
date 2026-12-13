@@ -15,6 +15,13 @@ jobs:
         run: |
           chmod +x ./gradlew
           ./gradlew --no-daemon test jar
+      - name: Verify packaged animation assets
+        run: |
+          jar tf build/libs/yugenDesktop.jar | grep -q 'animations/test-hatch.assembly.json'
+          jar tf build/libs/yugenDesktop.jar | grep -q 'animations/test-hatch-open.clip.json'
+          jar tf build/libs/yugenDesktop.jar | grep -q 'animations/test-hatch-close.clip.json'
+          jar tf build/libs/yugenDesktop.jar | grep -q 'sprites/blocks/test-hatch-base.png'
+          jar tf build/libs/yugenDesktop.jar | grep -q 'sprites/blocks/test-hatch-door.png'
       - uses: actions/upload-artifact@v4
         continue-on-error: true
         with:

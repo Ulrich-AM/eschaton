@@ -38,7 +38,7 @@ public final class AnimationAssembly{
             if(id == null || !id.matches("[A-Za-z][A-Za-z0-9_-]*")){
                 throw new IllegalArgumentException("invalid part id: " + id);
             }
-            if(sprite == null || sprite.isBlank()) throw new IllegalArgumentException(id + ": missing sprite");
+            if(sprite == null || sprite.trim().isEmpty()) throw new IllegalArgumentException(id + ": missing sprite");
             for(float v : new float[]{x, y, pivotX, pivotY, rotation, scaleX, scaleY, opacity, width, height}){
                 if(!Float.isFinite(v)) throw new IllegalArgumentException(id + ": nonfinite transform");
             }
