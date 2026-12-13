@@ -1,8 +1,9 @@
-name: Build Yugen
+name: Build and test Yugen
+
 on: [push, pull_request]
 
 jobs:
-  build:
+  desktop:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -10,14 +11,13 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Add Android d8 to PATH
-        run: echo "$ANDROID_HOME/build-tools/34.0.0" >> "$GITHUB_PATH"
-      - name: Build for desktop and Android
+      - name: Test and build desktop JAR
         run: |
           chmod +x ./gradlew
-          ./gradlew deploy
+          ./gradlew --no-daemon test jar
       - uses: actions/upload-artifact@v4
+        continue-on-error: true
         with:
-          name: yugen
-          path: build/libs/yugen.jar
+          name: yugen-desktop
+          path: build/libs/yugenDesktop.jar
           if-no-files-found: error

@@ -1,65 +1,47 @@
 # Yugen
 
-Yugen is a Java-based Mindustry mod intended for large-scale content, distinctive factions, and interconnected industrial systems.
+Java 17 Mindustry v8 mod. The `main` branch is the clean project foundation; this feature branch implements **Phase 1 of the reusable 2D timeline animation system**.
 
-This repository currently contains the **project foundation only**. It intentionally registers no new items, blocks, or units.
+## Phase 1 preview
+
+Sandbox Effect tab: **Yugen Test Hatch**.
+
+- A stationary 2D base and hinged 2D hatch from original placeholder sprites
+- Separate external opening/closing JSON clips
+- Native configuration buttons for Open, Close and Replay
+- Parent-child transformations, pivots, rotation, scale, opacity, mirroring and draw ordering
+- Per-building animation state and persisted interruption progress
+- No 3D geometry or engine patches
+
+See [Phase 1 architecture and asset format](docs/animation-phase1.md) for JSON schema, examples, adding animations and the test checklist.
 
 ## Build
 
-Requires **JDK 17**. The Gradle wrapper is included.
+Use JDK 17:
+
+```sh
+./gradlew test jar
+```
 
 Windows:
+
 ```bat
-gradlew.bat jar
+gradlew.bat test jar
 ```
 
-Linux/macOS:
-```sh
-./gradlew jar
-```
+Desktop JAR: `build/libs/yugenDesktop.jar`. Import through Mindustry's Mods menu.
 
-Import `build/libs/yugenDesktop.jar` through the Mindustry Mods menu for **desktop-only** testing.
-
-For a desktop + Android jar, use `gradlew deploy`. That also requires an installed Android SDK, an Android platform with `android.jar`, and `d8` in the PATH. The repository has GitHub Actions workflows to build and publish the combined `build/libs/yugen.jar`.
-
-Based on the [official Mindustry Java mod template](https://github.com/Anuken/MindustryJavaModTemplate), with the v160 API and Java 17. Mindustry and Arc dependencies must stay `compileOnly`.
+For Android + desktop, `./gradlew deploy` needs an Android SDK with d8. Java compilation and unit tests are separate from actual in-game validation.
 
 ## Layout
 
 ```text
-src/yugen/
-  Yugen.java                  Main Mod entry point
-  content/                    Items, liquids, statuses, units, blocks, tech tree
-  world/blocks/               Custom building implementations
-  entities/                   Custom entity/unit behavior
-  systems/                    Shared gameplay simulations
-  graphics/                   Custom effects/rendering
-  ui/                         Custom interfaces
-  util/                       Helpers
-
-assets/
-  sprites/blocks/             Block sprites
-  sprites/items/              Item icons
-  sprites/liquids/            Liquid icons
-  sprites/units/              Unit sprites, weapons, parts
-  sprites/effects/            Effect textures
-  sprites/ui/                 Interface sprites
-  sounds/                     Sound effects
-  music/                      Music
-  shaders/                    Shader sources
-  bundles/                    Localization
-
-.github/workflows/           Automated builds and releases
-build.gradle.kts              Desktop and Android build configuration
-mod.hjson                     Mod metadata
+src/yugen/graphics/animation/  reusable timeline, parser, poses and sprite renderer
+src/yugen/world/blocks/animation/TestHatchBlock.java
+assets/animations/              json assembly and clip definitions
+assets/sprites/blocks/           example sprites
+tests/                           JUnit runtime and asset-validation tests
+docs/animation-phase1.md         asset format and manual tests
 ```
 
-A `.gitkeep` file keeps an otherwise empty directory visible on GitHub. Delete that placeholder after adding your own files.
-
-## Adding content and sprites
-
-Define items in `YugenItems`, liquids in `YugenLiquids`, blocks in `YugenBlocks`, and units in `YugenUnitTypes`. Keep complicated behaviors in their own classes instead of putting them in the content registries. The tech tree loads last to permit referencing registered content.
-
-Put sprite PNGs under `assets/sprites/` in the relevant category. Mindustry's atlas prefixes sprite regions with the internal mod name `yugen`. Verify region names and loading behavior in-game, especially when using nested asset folders.
-
-No prototype mechanics or third-party artwork is included. Build the mod before adding new mechanics and use the in-game mod loader and logs for verification.
+Comment conventions, including `//--- STUFF ---` overviews for substantial files, are documented in [AGENTS.md](AGENTS.md). Other experimental mechanics, including electricity, stay on separate branches.
