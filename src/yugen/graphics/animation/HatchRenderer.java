@@ -48,12 +48,14 @@ public final class HatchRenderer{
             screen[i * 2 + 1] = building.y + tmp[1] + tmp[2] * 0.55f;
         }
 
+        float previousLayer = Draw.z();
         Draw.z(Layer.blockOver);
         face(0, 1, 3, 2, front);
         face(0, 2, 6, 4, side);
         face(1, 5, 7, 3, side);
         face(2, 3, 7, 6, front);
         face(4, 5, 7, 6, top);
+        Draw.z(previousLayer);
         Draw.reset();
     }
 

@@ -17,7 +17,23 @@ import java.util.Map;
 public final class AnimationAssetLoader{
     public static final int formatVersion = 1;
 
-    public record Asset(AnimationRig rig, AnimationClip clip){}
+    public static final class Asset{
+        private final AnimationRig rig;
+        private final AnimationClip clip;
+
+        public Asset(AnimationRig rig, AnimationClip clip){
+            this.rig = rig;
+            this.clip = clip;
+        }
+
+        public AnimationRig rig(){
+            return rig;
+        }
+
+        public AnimationClip clip(){
+            return clip;
+        }
+    }
 
     private AnimationAssetLoader(){}
 
