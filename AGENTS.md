@@ -70,3 +70,44 @@ package yugen.world.blocks;
 - put shared simulation systems in `src/yugen/systems`
 - avoid unrelated code cleanup in feature changes
 - verify Mindustry API compatibility and tests before reporting success
+
+## planned hybrid 2d/3d rendering framework
+
+These are conceptual goals, not finalized APIs or implemented features.
+
+- keep Mindustry gameplay and most static visual content in 2d; reserve 3d for moving mechanical components where thickness, rotation, depth, or articulation meaningfully improve the result
+- support 3 complexity levels through shared transforms and attachment behavior:
+  - sprite planes for simple 3d transforms of existing sprite regions without custom UV authoring
+  - procedural primitives such as extruded panels, boxes, and cylinders for hatches, pistons, and other straightforward machinery
+  - custom UV-mapped meshes for irregular or complex moving pieces
+- embed components within ordinary 2d block, turret, or unit sprites instead of converting complete blocks or units to 3d
+- prioritize mechanical examples such as a missile silo hatch with visible thickness, a movable pivot, and correct geometry when opened near 90 degrees
+- share coordinate conventions, local/world transforms, part parenting, pivots, camera projection, shading, and attachment interfaces where practical
+- begin with orthographic projection for stable alignment with 2d sprites; make other projection options configurable when needed
+- include Mindustry-style silhouette outlines and flat or stepped shading; support color UV textures, optional normal maps, and multiple color texture targets
+- target textures should normally share one UV layout; allow configurable timed or orientation-driven blends to preserve hand-painted light/shadow conventions as parts rotate
+- preserve meaningful sprite layering and occlusion; 3d self-depth does not automatically solve occlusion with ordinary 2d Mindustry draw calls
+- geometry and configuration must live outside Java source: prefer compact runtime mesh data for complex geometry and readable JSON for assemblies, transforms, materials, and animation bindings
+- do not bundle FBX/OBJ/glTF import pipelines into the mod runtime; plan a separate offline conversion/preview application that exports validated Yugen-compatible assets
+- keep runtime meshes, shaders, and materials shared where possible; avoid unnecessary per-building allocations, render passes, or GPU state changes
+- maintain separation from the future MapFX mask/effect system; MapFX and 3d rendering may integrate through shared transforms but neither should require the other
+- favor simple visual-only parts with no independent game physics or collision; existing Mindustry building/unit mechanics remain authoritative
+- first validation milestone: an ordinary 2d block with a hinged, visibly thick 3d hatch driven by external configuration, with reliable projection, layering, flat shading, and silhouette outlines
+
+## planned timeline animation system
+
+This is also a proposed subsystem, not an established file format or an implemented feature.
+
+- create a reusable animation runtime for turrets, factories, blocks, units, and 3d mechanical parts so complex timelines do not clutter Java gameplay classes
+- describe animation clips in external versioned JSON or another compact exported runtime format; reserve Java for registering parts, exposing gameplay state, triggering clips, and applying results
+- use a timeline of tracks and keyframes with readable timestamps or frame positions; document and consistently convert authoring frame rates into engine time units
+- support position, rotation, scale, opacity, visibility, material/texture-target blending, and other specifically registered animatable properties
+- support 2d sprites, sprite planes, primitives, and meshes through shared property-binding and part-identity conventions
+- allow interpolation/easing, clip speed, reverse playback, holds, looping, and transitions between states where necessary
+- allow events at timeline positions for gameplay-linked sound, visual effects, firing cues, hatch locks, etc; distinguish one-shot triggers from repeatedly sampled visual properties
+- avoid making the timeline authoritative for critical gameplay outcomes such as ammunition consumption or damage; gameplay state should drive visual animations, not depend on rendering frames being executed
+- use stable local part identifiers, parent relationships, explicit pivots, and a defined coordinate system so authoring assets can be reliably attached to buildings and units
+- specify behavior for interruption, blending, rapid state changes, missing parts, and unloaded/offscreen content before building sophisticated animation controllers
+- share immutable clip/keyframe definitions and keep runtime animation state per building or unit; prevent unnecessary per-frame allocations
+- plan a separate external timeline editor with scrubbing, keyframe editing, preview of 2d/3d assemblies, and export of validated animation data; keep the editor out of the shipped mod
+- prioritize an initial proof of concept: opening and closing a silo hatch on a short timeline, followed by multi-part turret or factory animation
