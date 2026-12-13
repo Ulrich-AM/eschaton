@@ -1,0 +1,60 @@
+name: Publish Yugen 2D Timeline Phase 1 Desktop Alpha 2
+
+on:
+  push:
+    branches:
+      - release/timeline-phase1-2d-alpha2
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out fixed hatch
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Test and build desktop JAR
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon test jar
+          test -s build/libs/yugenDesktop.jar
+          jar tf build/libs/yugenDesktop.jar | grep -q 'animations/test-hatch.assembly.json'
+          jar tf build/libs/yugenDesktop.jar | grep -q 'sprites/blocks/test-hatch-door.png'
+
+      - name: Publish corrected prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > release-notes.md <<'NOTES'
+          Yugen v0.2.0-alpha.2, Timeline Animation Framework Phase 1
+
+          Crash fix:
+          - initialize the animation assembly and both JSON timelines before
+            Mindustry invokes the hatch's sprite loading code
+          - prevent a null animation assembly from reaching the renderer
+          - initialize shared animation data only once per block
+
+          Desktop-only experimental JAR for Mindustry v8 and Java 17.
+          It includes the Yugen Test Hatch and the Phase 1 2D animation runtime.
+
+          Automated Java tests and desktop packaging passed at release time.
+          In-game loading, save/load, visuals, and multiplayer require user testing.
+
+          Replace the previous alpha 1 JAR with this corrected build.
+          NOTES
+
+          gh release create v0.2.0-phase1-2d-alpha2 \
+            build/libs/yugenDesktop.jar \
+            --repo "$GITHUB_REPOSITORY" \
+            --target 4cc8f71cf03bc3d8c05b5006ad5ed24c19ad4174 \
+            --title "Yugen v0.2.0-alpha.2 | Hatch Startup Crash Fix" \
+            --notes-file release-notes.md \
+            --prerelease
