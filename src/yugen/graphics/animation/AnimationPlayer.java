@@ -40,7 +40,12 @@ public final class AnimationPlayer{
     }
 
     public void replay(){
-        if(clip != null) play(clip, direction >= 0f ? 0f : 1f, true);
+        if(clip == null) return;
+        float savedDirection = direction;
+        play(clip, savedDirection >= 0f ? 0f : 1f, true);
+        //a reverse replay starts from the last keyframe rather than the first
+        direction = savedDirection;
+        playing = true;
     }
 
     public void seek(float normalized){
