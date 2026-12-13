@@ -1,0 +1,62 @@
+name: Publish Yugen 2D Timeline Phase 1 Desktop Alpha
+
+on:
+  push:
+    branches:
+      - release/timeline-phase1-2d-alpha1
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out release build
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Test and build desktop JAR
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon test jar
+          test -s build/libs/yugenDesktop.jar
+          jar tf build/libs/yugenDesktop.jar | grep -q 'animations/test-hatch.assembly.json'
+          jar tf build/libs/yugenDesktop.jar | grep -q 'sprites/blocks/test-hatch-door.png'
+
+      - name: Publish prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_COMMIT: fdf7c83408bf28fa1f8803a821c09213a5cbfb34
+        run: |
+          cat > release-notes.md <<'NOTES'
+          Yugen v0.2.0-alpha.1, Timeline Animation Framework Phase 1
+
+          Desktop-only experimental JAR for Mindustry v8, using Java 17.
+
+          Includes the Yugen Test Hatch, external JSON assembly and opening/closing
+          clips, immutable shared definitions, independent playback state,
+          sprite pivots and hierarchical transforms, interruption, replay,
+          persistence, and the reusable 2D sprite animation renderer.
+
+          This release does not include any 3D rendering or mesh logic.
+
+          Automated unit tests and desktop JAR packaging must pass before release.
+          In-game visuals, multiplayer, reload and many-block performance still
+          require manual verification.
+
+          Import yugenDesktop.jar through the Mindustry Mods menu.
+          NOTES
+
+          gh release create v0.2.0-phase1-2d-alpha1 \
+            build/libs/yugenDesktop.jar \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$SOURCE_COMMIT" \
+            --title "Yugen v0.2.0-alpha.1 | 2D Timeline Phase 1" \
+            --notes-file release-notes.md \
+            --prerelease
