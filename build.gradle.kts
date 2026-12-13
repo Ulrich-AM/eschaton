@@ -53,6 +53,18 @@ java{
 
 dependencies{
     compileOnly(if(mindustryVersion == "be") "Anuken:MindustryBuilds:latest" else "Anuken:Mindustry:$mindustryVersion")
+
+    testImplementation("Anuken:Mindustry:$mindustryVersion")
+    testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+}
+
+sourceSets.test{
+    java.setSrcDirs(listOf("tests"))
+}
+
+tasks.test{
+    useJUnitPlatform()
 }
 
 tasks.jar{

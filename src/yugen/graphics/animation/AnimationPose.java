@@ -1,0 +1,101 @@
+//--- STUFF ---
+//reset a mutable pose to the immutable assembly rest transforms
+//sample clip property tracks into instance-owned arrays
+//resolve complete parent-child 2d affine transforms and opacity
+//expose readonly world matrices to renderer adapters
+
+package yugen.graphics.animation;
+
+public final class AnimationPose{
+    public final AnimationAssembly assembly;
+    private final float[] local;
+    private final float[] a, b, c, d, tx, ty, alpha;
+    private static final int stride = AnimationProperty.values().length;
+
+    public AnimationPose(AnimationAssembly assembly){
+        this.assembly = assembly;
+        int n = assembly.size();
+        local = new float[n * stride];
+        a = new float[n];
+        b = new float[n];
+        c = new float[n];
+        d = new float[n];
+        tx = new float[n];
+        ty = new float[n];
+        alpha = new float[n];
+        reset();
+        resolve();
+    }
+
+    public void reset(){
+        for(int i = 0; i < assembly.size(); i++){
+            AnimationAssembly.Part p = assembly.part(i);
+            int n = i * stride;
+            local[n] = p.x;
+            local[n + 1] = p.y;
+            local[n + 2] = p.rotation;
+            local[n + 3] = p.scaleX;
+            local[n + 4] = p.scaleY;
+            local[n + 5] = p.opacity;
+        }
+    }
+
+    public void sample(AnimationClip clip, float frame){
+        if(!clip.assemblyId.equals(assembly.id)){
+            throw new IllegalArgumentException("clip " + clip.id + " does not target " + assembly.id);
+        }
+        reset();
+        float time = Math.max(0f, Math.min(clip.durationFrames, frame));
+        for(int i = 0; i < clip.trackCount(); i++){
+            AnimationClip.Track track = clip.track(i);
+            local[track.part * stride + track.property.ordinal()] = track.sample(time);
+        }
+        resolve();
+    }
+
+    private void resolve(){
+        for(int o = 0; o < assembly.size(); o++){
+            int i = assembly.transformIndex(o);
+            AnimationAssembly.Part part = assembly.part(i);
+            int n = i * stride;
+            float theta = (float)Math.toRadians(local[n + 2]);
+            float co = (float)Math.cos(theta), si = (float)Math.sin(theta);
+            float sx = local[n + 3] * (part.mirrorX ? -1f : 1f);
+            float sy = local[n + 4];
+
+            float la = co * sx, lb = -si * sy, lc = si * sx, ld = co * sy;
+            int parent = part.parent;
+            if(parent < 0){
+                a[i] = la; b[i] = lb; c[i] = lc; d[i] = ld;
+                tx[i] = local[n]; ty[i] = local[n + 1];
+                alpha[i] = local[n + 5];
+            }else{
+                //a parent's mirror also transforms the child's translation and rotation
+                a[i] = a[parent] * la + b[parent] * lc;
+                b[i] = a[parent] * lb + b[parent] * ld;
+                c[i] = c[parent] * la + d[parent] * lc;
+                d[i] = c[parent] * lb + d[parent] * ld;
+                tx[i] = tx[parent] + a[parent] * local[n] + b[parent] * local[n + 1];
+                ty[i] = ty[parent] + c[parent] * local[n] + d[parent] * local[n + 1];
+                alpha[i] = alpha[parent] * local[n + 5];
+            }
+        }
+    }
+
+    public float get(int part, AnimationProperty property){
+        return local[part * stride + property.ordinal()];
+    }
+
+    public float a(int i){return a[i];}
+    public float b(int i){return b[i];}
+    public float c(int i){return c[i];}
+    public float d(int i){return d[i];}
+    public float x(int i){return tx[i];}
+    public float y(int i){return ty[i];}
+    public float opacity(int i){return alpha[i];}
+
+    public void transformPoint(int i, float x, float y, float[] out){
+        out[0] = tx[i] + a[i] * x + b[i] * y;
+        out[1] = ty[i] + c[i] * x + d[i] * y;
+    }
+}
