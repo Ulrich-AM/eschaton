@@ -1,0 +1,183 @@
+//--- STUFF ---
+//(class Definition) hold immutable layer priority masks and animation sources
+//evaluate sparse local property contributions without resolving hierarchy
+//(function transition) capture only this layer's current contribution
+//blend sparse coverage and destination values through interrupted transitions
+
+package yugen.graphics.animation;
+
+import java.util.HashMap;
+import java.util.Map;
+
+public final class AnimationLayer{
+    public enum Blend{override,additive}
+
+    public static final class Definition{
+        public final String id;
+        public final int priority;
+        public final Blend blend;
+        public final float weight;
+        public final boolean enabled;
+        public final String initial;
+        public final ParameterMapping progress;
+        private final boolean[] mask;
+        private final Map<String,AnimationClip> clips=new HashMap<>();
+        private final ProceduralMotion.Definition[] motions;
+
+        public Definition(AnimationAssembly assembly,String id,int priority,Blend blend,float weight,boolean enabled,
+                          boolean[] mask,AnimationClip[] clips,String initial,ParameterMapping progress,ProceduralMotion.Definition[] motions){
+            if(id==null || !id.matches("[A-Za-z][A-Za-z0-9_-]*") || blend==null || !Float.isFinite(weight) || weight<0 || weight>1
+                || mask.length!=assembly.size()*AnimationPose.stride || motions.length>128) throw new IllegalArgumentException("invalid layer "+id);
+            this.id=id;this.priority=priority;this.blend=blend;this.weight=weight;this.enabled=enabled;
+            this.mask=mask.clone();this.initial=initial;this.progress=progress;this.motions=motions.clone();
+            for(AnimationClip clip:clips){
+                if(!clip.assemblyId.equals(assembly.id) || this.clips.putIfAbsent(clip.id,clip)!=null) throw new IllegalArgumentException(id+": duplicate or incompatible clip "+clip.id);
+                for(int i=0;i<clip.trackCount();i++) if(clip.track(i).part>=assembly.size()) throw new IllegalArgumentException(id+": invalid track part");
+            }
+            if(initial!=null) clip(initial);
+            if(progress!=null && initial==null) throw new IllegalArgumentException(id+": progress layer requires a clip");
+            for(ProceduralMotion.Definition motion:motions){
+                if(motion.part>=assembly.size() || !allows(motion.part,motion.property)) throw new IllegalArgumentException(id+": masked or invalid procedural target");
+                if(blend==Blend.additive && motion.property.discrete()) throw new IllegalArgumentException(id+": discrete additive source");
+            }
+        }
+
+        public AnimationClip clip(String id){
+            AnimationClip clip=clips.get(id);
+            if(clip==null) throw new IllegalArgumentException(this.id+": unknown clip "+id);
+            return clip;
+        }
+
+        public boolean allows(int part,AnimationProperty property){return mask[part*AnimationPose.stride+property.ordinal()];}
+    }
+
+    public final Definition definition;
+    public final AnimationPlayer player;
+    private final ProceduralMotion[] motions;
+    private final float[] value,coverage,fromValue,fromCoverage,rest;
+    private float elapsed,duration;
+    private AnimationCurve easing;
+    private boolean transitioning;
+    private float weight;
+    private boolean enabled;
+
+    public AnimationLayer(AnimationAssembly assembly,Definition definition){
+        this.definition=definition;
+        player=new AnimationPlayer(assembly,false);
+        int size=assembly.size()*AnimationPose.stride;
+        value=new float[size];coverage=new float[size];fromValue=new float[size];fromCoverage=new float[size];rest=new float[size];
+        AnimationPose restPose=new AnimationPose(assembly);
+        for(int part=0;part<assembly.size();part++){
+            for(AnimationProperty p:AnimationProperty.values()) rest[part*AnimationPose.stride+p.ordinal()]=restPose.get(part,p);
+        }
+        motions=new ProceduralMotion[definition.motions.length];
+        for(int i=0;i<motions.length;i++) motions[i]=new ProceduralMotion(definition.motions[i]);
+        weight=definition.weight;enabled=definition.enabled;
+        if(definition.initial!=null) player.play(definition.clip(definition.initial),0f,definition.progress==null);
+        sampleTracks();
+    }
+
+    public void weight(float value){
+        if(!Float.isFinite(value)||value<0f||value>1f) throw new IllegalArgumentException("invalid layer weight");
+        weight=value;
+    }
+    public float weight(){return weight;}
+    public boolean enabled(){return enabled;}
+    public void enabled(boolean enabled){this.enabled=enabled;}
+
+    private void sampleTracks(){
+        java.util.Arrays.fill(coverage,0f);
+        AnimationClip clip=player.clip();
+        if(clip==null)return;
+        for(int i=0;i<clip.trackCount();i++){
+            AnimationClip.Track track=clip.track(i);
+            if(!definition.allows(track.part,track.property))continue;
+            if(definition.blend==Blend.additive && track.property.discrete())continue;
+            int slot=track.part*AnimationPose.stride+track.property.ordinal();
+            value[slot]=track.sample(player.frame());
+            coverage[slot]=1f;
+        }
+    }
+
+    private void mixTransition(){
+        if(!transitioning)return;
+        float t=easing.evaluate(Math.min(1f,elapsed/duration));
+        //interpolate premultiplied contributions so missing tracks reveal the lower layer
+        for(int i=0;i<value.length;i++){
+            float old=fromCoverage[i]*(1f-t), next=coverage[i]*t, sum=old+next;
+            if(sum>0f)value[i]=(fromValue[i]*old+value[i]*next)/sum;
+            coverage[i]=sum;
+        }
+        if(elapsed>=duration)transitioning=false;
+    }
+
+    public void transition(String id,float ticks,AnimationCurve curve){
+        if(!Float.isFinite(ticks)||ticks<0f||curve==null)throw new IllegalArgumentException("invalid transition");
+        if(definition.progress!=null)throw new IllegalStateException("cannot transition a progress-driven layer");
+        AnimationClip clip=definition.clip(id);
+        //the last evaluated sparse timeline contribution excludes procedural offsets
+        System.arraycopy(value,0,fromValue,0,value.length);
+        System.arraycopy(coverage,0,fromCoverage,0,coverage.length);
+        player.play(clip,0f,true);
+        elapsed=0f;duration=ticks;easing=curve;transitioning=ticks>0f;
+        sampleTracks();
+        mixTransition();
+    }
+
+    public void cancelTransition(){
+        transitioning=false;
+        sampleTracks();
+    }
+
+    public boolean transitioning(){return transitioning;}
+
+    void advance(AnimationParameters parameters,float ticks,AnimationPlayer.EventSink sink){
+        if(!enabled)return;
+        if(definition.progress!=null){
+            player.seek(definition.progress.map(parameters));
+        }else{
+            player.events(weight>0f && !transitioning?sink:null);
+            player.advance(ticks);
+        }
+        sampleTracks();
+        if(transitioning){
+            elapsed=Math.min(duration,elapsed+ticks);
+            mixTransition();
+        }
+        for(ProceduralMotion motion:motions)motion.advance(parameters,ticks);
+    }
+
+    private void applyValue(AnimationPose pose,int part,AnimationProperty property,float v,float w,boolean offset){
+        if(w<=0f)return;
+        float old=pose.get(part,property), result;
+        if(definition.blend==Blend.override){
+            result=property.discrete()?(w>=0.5f?v:old):old+(v-old)*w;
+        }else{
+            if(property.discrete())return;
+            float ref=rest[part*AnimationPose.stride+property.ordinal()];
+            if(property==AnimationProperty.scaleX || property==AnimationProperty.scaleY){
+                result=old*(1f+((offset?v:(ref==0f?v-1f:v/ref-1f)))*w);
+            }else{
+                result=old+(offset?v:v-ref)*w;
+            }
+        }
+        pose.set(part,property,result);
+    }
+
+    void apply(AnimationPose pose){
+        if(!enabled || weight<=0f)return;
+        for(int part=0;part<pose.assembly.size();part++){
+            for(AnimationProperty property:AnimationController.properties){
+                int slot=part*AnimationPose.stride+property.ordinal();
+                if(coverage[slot]>0f)applyValue(pose,part,property,value[slot],weight*coverage[slot],false);
+            }
+        }
+        for(ProceduralMotion motion:motions){
+            ProceduralMotion.Definition d=motion.definition;
+            applyValue(pose,d.part,d.property,motion.value(),weight*d.weight,true);
+        }
+    }
+
+    public int motionCount(){return motions.length;}
+    public ProceduralMotion motion(int index){return motions[index];}
+}
