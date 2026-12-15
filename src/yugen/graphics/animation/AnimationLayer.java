@@ -178,6 +178,45 @@ public final class AnimationLayer{
         }
     }
 
+    //serialize only instance data and keep snapshots keyed to the current assembly layout
+    void write(arc.util.io.Writes out){
+        out.f(weight);out.bool(enabled);
+        AnimationClip clip=player.clip();
+        out.str(clip==null?"":clip.id);
+        out.f(player.progress());out.b(player.direction());out.f(player.speed());out.bool(player.playing());
+        out.bool(transitioning);
+        if(transitioning){
+            out.f(elapsed);out.f(duration);easing.write(out);
+            out.i(fromValue.length);
+            for(int i=0;i<fromValue.length;i++){out.f(fromValue[i]);out.f(fromCoverage[i]);}
+        }
+        out.i(motions.length);
+        for(ProceduralMotion motion:motions){
+            out.d(motion.angle());out.d(motion.phase());out.f(motion.velocity());out.f(motion.value());out.bool(motion.initialized());
+        }
+    }
+
+    void read(arc.util.io.Reads in){
+        weight(in.f());enabled=in.bool();
+        String clip=in.str();
+        float progress=in.f();int direction=in.b();float speed=in.f();boolean playing=in.bool();
+        if(!clip.isEmpty())player.restore(definition.clip(clip),progress,direction,speed,playing);
+        else if(player.clip()!=null)throw new IllegalArgumentException("saved layer clip missing");
+        transitioning=in.bool();
+        if(transitioning){
+            elapsed=in.f();duration=in.f();easing=AnimationCurve.read(in);
+            if(!Float.isFinite(elapsed)||!Float.isFinite(duration)||elapsed<0f||duration<=0f||elapsed>duration)throw new IllegalArgumentException("invalid saved transition");
+            if(in.i()!=fromValue.length)throw new IllegalArgumentException("saved pose layout changed");
+            for(int i=0;i<fromValue.length;i++){
+                fromValue[i]=in.f();fromCoverage[i]=in.f();
+                if(!Float.isFinite(fromValue[i])||!Float.isFinite(fromCoverage[i])||fromCoverage[i]<0||fromCoverage[i]>1)throw new IllegalArgumentException("invalid transition snapshot");
+            }
+        }
+        if(in.i()!=motions.length)throw new IllegalArgumentException("saved procedural layout changed");
+        for(ProceduralMotion motion:motions)motion.restore(in.d(),in.d(),in.f(),in.f(),in.bool());
+        sampleTracks();mixTransition();
+    }
+
     public int motionCount(){return motions.length;}
     public ProceduralMotion motion(int index){return motions[index];}
 }

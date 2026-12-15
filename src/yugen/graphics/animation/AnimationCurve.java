@@ -22,6 +22,14 @@ public final class AnimationCurve{
         this.x1=x1; this.y1=y1; this.x2=x2; this.y2=y2;
     }
 
+    void write(arc.util.io.Writes out){
+        out.str(mode.name());out.f(x1);out.f(y1);out.f(x2);out.f(y2);
+    }
+
+    static AnimationCurve read(arc.util.io.Reads in){
+        return new AnimationCurve(AnimationClip.Interpolation.valueOf(in.str()),in.f(),in.f(),in.f(),in.f());
+    }
+
     private static float cubic(float t,float a,float b){
         float u=1f-t;
         return 3f*u*u*t*a+3f*u*t*t*b+t*t*t;

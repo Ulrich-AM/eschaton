@@ -97,6 +97,48 @@ public final class AnimationController{
 
     public String state(){return state;}
 
+    //frame the cosmetic payload so mismatched definitions can safely fall back
+    public void write(arc.util.io.Writes out){
+        java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();
+        arc.util.io.Writes data=new arc.util.io.Writes(new java.io.DataOutputStream(bytes));
+        data.i(1);data.str(definition.id);data.str(definition.assembly.id);
+        data.str(state==null?"":state);
+        data.i(layers.length);
+        for(AnimationLayer layer:layers){data.str(layer.definition.id);layer.write(data);}
+        byte[] payload=bytes.toByteArray();
+        out.i(payload.length);out.b(payload);
+    }
+
+    public static AnimationController read(Definition definition,arc.util.io.Reads in){
+        int count=in.i();
+        if(count<0||count>8_000_000)throw new IllegalArgumentException("invalid controller save length");
+        byte[] payload=in.b(count);
+        try{
+            arc.util.io.Reads data=new arc.util.io.Reads(new java.io.DataInputStream(new java.io.ByteArrayInputStream(payload)));
+            if(data.i()!=1||!definition.id.equals(data.str())||!definition.assembly.id.equals(data.str()))throw new IllegalArgumentException("controller version or id changed");
+            AnimationController result=new AnimationController(definition);
+            String savedState=data.str();
+            if(!savedState.isEmpty()&&!definition.states.containsKey(savedState))throw new IllegalArgumentException("state removed");
+            result.state=savedState.isEmpty()?null:savedState;
+            if(data.i()!=result.layers.length)throw new IllegalArgumentException("layer count changed");
+            for(AnimationLayer layer:result.layers){
+                if(!layer.definition.id.equals(data.str()))throw new IllegalArgumentException("layer order changed");
+                layer.read(data);
+            }
+            result.compose();
+            return result;
+        }catch(RuntimeException incompatible){
+            //gameplay remains authoritative if cosmetic assets changed since saving
+            return new AnimationController(definition);
+        }
+    }
+
+    public void compose(){
+        pose.reset();
+        for(AnimationLayer layer:layers)layer.apply(pose);
+        pose.resolve();
+    }
+
     public void advance(float deltaTicks){
         if(!Float.isFinite(deltaTicks)||deltaTicks<0f)throw new IllegalArgumentException("invalid controller delta");
         pose.reset();
