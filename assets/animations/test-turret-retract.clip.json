@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 2,
+  "type": "clip",
+  "id": "retract",
+  "assembly": "test-turret",
+  "fps": 60,
+  "durationFrames": 42,
+  "loopMode": "once",
+  "tracks": [
+    {
+      "part": "left",
+      "property": "rotation",
+      "interpolation": "easeInOut",
+      "keys": [
+        [
+          0,
+          75
+        ],
+        [
+          42,
+          0
+        ]
+      ]
+    },
+    {
+      "part": "right",
+      "property": "rotation",
+      "interpolation": "easeInOut",
+      "keys": [
+        [
+          0,
+          -75
+        ],
+        [
+          42,
+          0
+        ]
+      ]
+    }
+  ]
+}

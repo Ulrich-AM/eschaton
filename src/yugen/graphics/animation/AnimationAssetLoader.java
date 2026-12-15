@@ -40,7 +40,7 @@ public final class AnimationAssetLoader{
         try{
             JsonValue result = new JsonReader().parse(source);
             if(result == null || !result.isObject()) throw new IllegalArgumentException("root must be an object");
-            if(result.getInt("schemaVersion", -1) != schemaVersion){
+            if(result.getInt("schemaVersion", -1) != 1 && result.getInt("schemaVersion", -1) != 2){
                 throw new IllegalArgumentException("unsupported schemaVersion " + result.getInt("schemaVersion", -1));
             }
             return result;
@@ -97,6 +97,24 @@ public final class AnimationAssetLoader{
                 if(!type.equals("sprite")){
                     throw new IllegalArgumentException(name + ": unsupported part kind " + type);
                 }
+                float[] rest=null;
+                String textureTarget=null;
+                if(raw.has("properties")||raw.has("textureTarget")){
+                    if(root.getInt("schemaVersion")!=2)throw new IllegalArgumentException(name+": appearance fields require schemaVersion 2");
+                    AnimationProperty[] properties=AnimationProperty.freeze();
+                    rest=new float[properties.length];
+                    for(AnimationProperty p:properties)rest[p.ordinal()]=p.defaultValue;
+                    if(raw.has("properties")){
+                        JsonValue fields=raw.require("properties");
+                        if(!fields.isObject())throw new IllegalArgumentException(name+": properties must be an object");
+                        for(JsonValue value:fields){
+                            AnimationProperty p=AnimationProperty.parse(value.name);
+                            if(p.ordinal()<6||!value.isNumber())throw new IllegalArgumentException(name+": invalid extra rest property "+value.name);
+                            rest[p.ordinal()]=value.asFloat();
+                        }
+                    }
+                    textureTarget=raw.getString("textureTarget",null);
+                }
                 parsed[i] = new AnimationAssembly.Part(
                     name,
                     requiredString(raw, "sprite", name),
@@ -112,13 +130,37 @@ public final class AnimationAssetLoader{
                     raw.getFloat("opacity", 1f),
                     raw.require("width").asFloat(),
                     raw.require("height").asFloat(),
-                    raw.getBoolean("mirrorX", false)
+                    raw.getBoolean("mirrorX", false),textureTarget,rest
                 );
             }
             return new AnimationAssembly(id, parsed);
         }catch(RuntimeException error){
             throw new IllegalArgumentException(filename + ": " + error.getMessage(), error);
         }
+    }
+
+    static AnimationCurve curve(JsonValue value,AnimationClip.Interpolation fallback){
+        if(value==null) return new AnimationCurve(fallback);
+        if(value.isString()){
+            AnimationClip.Interpolation mode=AnimationClip.Interpolation.valueOf(value.asString());
+            if(mode==AnimationClip.Interpolation.bezier)throw new IllegalArgumentException("bezier requires control points");
+            return new AnimationCurve(mode);
+        }
+        if(!value.isObject() || !"bezier".equals(value.getString("mode",""))) throw new IllegalArgumentException("invalid curve");
+        JsonValue points=value.require("points");
+        if(!points.isArray() || points.size!=4) throw new IllegalArgumentException("bezier requires four control coordinates");
+        for(JsonValue p:points) if(!p.isNumber()) throw new IllegalArgumentException("curve point must be numeric");
+        return new AnimationCurve(AnimationClip.Interpolation.bezier,points.get(0).asFloat(),points.get(1).asFloat(),points.get(2).asFloat(),points.get(3).asFloat());
+    }
+
+    private static float strictNumber(JsonValue parent,String key,float fallback){
+        JsonValue value=parent.get(key);
+        if(value==null){
+            if(Float.isNaN(fallback))throw new IllegalArgumentException("missing numeric field "+key);
+            return fallback;
+        }
+        if(!value.isNumber()||!Float.isFinite(value.asFloat()))throw new IllegalArgumentException("invalid numeric field "+key);
+        return value.asFloat();
     }
 
     public static AnimationClip parseClip(String text, String filename, AnimationAssembly assembly){
@@ -164,16 +206,36 @@ public final class AnimationAssetLoader{
                     k++;
                 }
 
-                parsed.add(new AnimationClip.Track(part, property, interpolation, frames, values));
+                boolean extended=root.getInt("schemaVersion")==2;
+                if(!extended && (track.has("segments") || track.has("rotationMode") || interpolation.ordinal()>2 || property.ordinal()>5)){
+                    throw new IllegalArgumentException("extended track requires schemaVersion 2");
+                }
+                AnimationCurve[] segments=null;
+                if(track.has("segments")){
+                    JsonValue raw=array(track,"segments",partId);
+                    if(raw.size!=frames.length-1) throw new IllegalArgumentException("incorrect segment count");
+                    segments=new AnimationCurve[raw.size];
+                    int s=0;
+                    for(JsonValue v:raw) segments[s++]=curve(v,interpolation);
+                }
+                parsed.add(new AnimationClip.Track(part,property,interpolation,frames,values,segments,
+                    AnimationClip.RotationMode.valueOf(track.getString("rotationMode","direct"))));
             }
 
+            if(root.getInt("schemaVersion")==1 && (root.has("events") || root.has("loopMode"))) throw new IllegalArgumentException("events and loopMode require schemaVersion 2");
+            ArrayList<AnimationClip.Event> events=new ArrayList<>();
+            if(root.has("events")){
+                for(JsonValue e:array(root,"events",id)){
+                    events.add(new AnimationClip.Event(strictNumber(e,"frame",Float.NaN),requiredString(e,"id",id),e.getBoolean("reverse",false)));
+                }
+            }
             return new AnimationClip(
                 id, target,
-                root.require("durationFrames").asFloat(),
-                root.require("fps").asFloat(),
-                root.getFloat("speed", 1f),
-                root.getBoolean("loop", false),
-                parsed.toArray(new AnimationClip.Track[0])
+                strictNumber(root,"durationFrames",Float.NaN),
+                strictNumber(root,"fps",Float.NaN),
+                strictNumber(root,"speed",1f),
+                AnimationClip.LoopMode.valueOf(root.getString("loopMode",root.getBoolean("loop",false)?"loop":"once")),
+                parsed.toArray(new AnimationClip.Track[0]),events.toArray(new AnimationClip.Event[0])
             );
         }catch(RuntimeException error){
             throw new IllegalArgumentException(filename + ": " + error.getMessage(), error);

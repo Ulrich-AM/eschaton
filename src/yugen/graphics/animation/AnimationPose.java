@@ -10,7 +10,8 @@ public final class AnimationPose{
     public final AnimationAssembly assembly;
     private final float[] local;
     private final float[] a, b, c, d, tx, ty, alpha;
-    private static final int stride = AnimationProperty.values().length;
+    private static final AnimationProperty[] properties=AnimationProperty.freeze();
+    static final int stride=properties.length;
 
     public AnimationPose(AnimationAssembly assembly){
         this.assembly = assembly;
@@ -37,6 +38,7 @@ public final class AnimationPose{
             local[n + 3] = p.scaleX;
             local[n + 4] = p.scaleY;
             local[n + 5] = p.opacity;
+            for(int j=6;j<stride;j++) local[n+j]=p.rest(properties[j]);
         }
     }
 
@@ -44,21 +46,23 @@ public final class AnimationPose{
         if(!clip.assemblyId.equals(assembly.id)){
             throw new IllegalArgumentException("clip " + clip.id + " does not target " + assembly.id);
         }
+        if(!Float.isFinite(frame))throw new IllegalArgumentException("nonfinite pose sample");
         reset();
         float time = Math.max(0f, Math.min(clip.durationFrames, frame));
         for(int i = 0; i < clip.trackCount(); i++){
             AnimationClip.Track track = clip.track(i);
+            if(track.part>=assembly.size())throw new IllegalArgumentException("track part outside assembly");
             local[track.part * stride + track.property.ordinal()] = track.sample(time);
         }
         resolve();
     }
 
-    private void resolve(){
+    void resolve(){
         for(int o = 0; o < assembly.size(); o++){
             int i = assembly.transformIndex(o);
             AnimationAssembly.Part part = assembly.part(i);
             int n = i * stride;
-            float theta = (float)Math.toRadians(local[n + 2]);
+            double theta=Math.toRadians((double)local[n+2]%360d);
             float co = (float)Math.cos(theta), si = (float)Math.sin(theta);
             float sx = local[n + 3] * (part.mirrorX ? -1f : 1f);
             float sy = local[n + 4];
@@ -68,7 +72,7 @@ public final class AnimationPose{
             if(parent < 0){
                 a[i] = la; b[i] = lb; c[i] = lc; d[i] = ld;
                 tx[i] = local[n]; ty[i] = local[n + 1];
-                alpha[i] = local[n + 5];
+                alpha[i] = local[n + 5] * (local[n+6]>=0.5f ? 1f : 0f);
             }else{
                 //a parent's mirror also transforms the child's translation and rotation
                 a[i] = a[parent] * la + b[parent] * lc;
@@ -77,9 +81,13 @@ public final class AnimationPose{
                 d[i] = c[parent] * lb + d[parent] * ld;
                 tx[i] = tx[parent] + a[parent] * local[n] + b[parent] * local[n + 1];
                 ty[i] = ty[parent] + c[parent] * local[n] + d[parent] * local[n + 1];
-                alpha[i] = alpha[parent] * local[n + 5];
+                alpha[i] = alpha[parent] * local[n + 5] * (local[n+6]>=0.5f ? 1f : 0f);
             }
         }
+    }
+
+    void set(int part,AnimationProperty property,float value){
+        local[part*stride+property.ordinal()]=property.bounded(value);
     }
 
     public float get(int part, AnimationProperty property){

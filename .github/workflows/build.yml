@@ -22,6 +22,13 @@ jobs:
           jar tf build/libs/yugenDesktop.jar | grep -q 'animations/test-hatch-close.clip.json'
           jar tf build/libs/yugenDesktop.jar | grep -q 'sprites/blocks/test-hatch-base.png'
           jar tf build/libs/yugenDesktop.jar | grep -q 'sprites/blocks/test-hatch-door.png'
+          jar tf build/libs/yugenDesktop.jar | grep -q 'animations/test-turret.controller.json'
+          jar tf build/libs/yugenDesktop.jar | grep -q 'animations/reference-fixtures.json'
+          jar tf build/libs/yugenDesktop.jar | grep -q 'sprites/blocks/test-turret-rotor.png'
+      - name: Mindustry server startup smoke
+        run: |
+          curl -fsSL --retry 3 https://github.com/Anuken/Mindustry/releases/download/v160.8/server-release.jar -o "$RUNNER_TEMP/server.jar"
+          python3 scripts/animation-startup-smoke.py server "$RUNNER_TEMP/server.jar" build/libs/yugenDesktop.jar
       - uses: actions/upload-artifact@v4
         continue-on-error: true
         with:

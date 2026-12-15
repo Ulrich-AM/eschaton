@@ -1,0 +1,139 @@
+{
+  "schemaVersion": 2,
+  "type": "controller",
+  "id": "test-turret-controller",
+  "assembly": "test-turret",
+  "clips": [
+    "test-turret-stowed.clip.json",
+    "test-turret-deploy.clip.json",
+    "test-turret-retract.clip.json",
+    "test-turret-reload.clip.json"
+  ],
+  "layers": [
+    {
+      "id": "deploy",
+      "priority": 0,
+      "blend": "override",
+      "parts": [
+        "left",
+        "right"
+      ],
+      "properties": [
+        "rotation"
+      ],
+      "clips": [
+        "stowed",
+        "deploy",
+        "retract"
+      ],
+      "initial": "stowed"
+    },
+    {
+      "id": "aim",
+      "priority": 10,
+      "blend": "override",
+      "sources": [
+        {
+          "kind": "binding",
+          "part": "body",
+          "property": "rotation",
+          "mapping": {
+            "parameter": "aim",
+            "inMin": 0,
+            "inMax": 360,
+            "outMin": 0,
+            "outMax": 360,
+            "clamp": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "reload",
+      "priority": 20,
+      "blend": "override",
+      "clips": [
+        "reload"
+      ],
+      "initial": "reload",
+      "progress": {
+        "parameter": "reload"
+      }
+    },
+    {
+      "id": "recoil",
+      "priority": 0,
+      "blend": "additive",
+      "sources": [
+        {
+          "kind": "binding",
+          "part": "barrel",
+          "property": "x",
+          "mapping": {
+            "parameter": "recoil",
+            "outMin": 0,
+            "outMax": -3
+          }
+        }
+      ]
+    },
+    {
+      "id": "rotor",
+      "priority": 10,
+      "blend": "additive",
+      "sources": [
+        {
+          "kind": "rotation",
+          "part": "rotor",
+          "property": "rotation",
+          "speed": 540,
+          "acceleration": 720,
+          "deceleration": 270,
+          "mapping": {
+            "parameter": "shooting"
+          }
+        }
+      ]
+    },
+    {
+      "id": "idle",
+      "priority": 20,
+      "blend": "additive",
+      "weight": 0.7,
+      "sources": [
+        {
+          "kind": "sine",
+          "part": "rotor",
+          "property": "y",
+          "amplitude": 0.3,
+          "frequency": 2,
+          "mapping": {
+            "parameter": "shooting"
+          }
+        }
+      ]
+    }
+  ],
+  "states": [
+    {
+      "id": "stowed",
+      "layer": "deploy",
+      "clip": "stowed"
+    },
+    {
+      "id": "deployed",
+      "layer": "deploy",
+      "clip": "deploy",
+      "transitionTicks": 12,
+      "easing": "smooth"
+    },
+    {
+      "id": "retracted",
+      "layer": "deploy",
+      "clip": "retract",
+      "transitionTicks": 12,
+      "easing": "smooth"
+    }
+  ],
+  "initialState": "stowed"
+}

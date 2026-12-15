@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 2,
+  "type": "clip",
+  "id": "reload",
+  "assembly": "test-turret",
+  "fps": 60,
+  "durationFrames": 60,
+  "loopMode": "once",
+  "tracks": [
+    {
+      "part": "indicator",
+      "property": "scaleX",
+      "interpolation": "linear",
+      "keys": [
+        [
+          0,
+          0.05
+        ],
+        [
+          60,
+          1
+        ]
+      ]
+    },
+    {
+      "part": "indicator",
+      "property": "opacity",
+      "interpolation": "linear",
+      "keys": [
+        [
+          0,
+          0.35
+        ],
+        [
+          60,
+          1
+        ]
+      ]
+    }
+  ]
+}
