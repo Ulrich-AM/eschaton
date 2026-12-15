@@ -62,6 +62,12 @@ public final class AnimationAssembly{
         }
 
         public float rest(AnimationProperty property){
+            if(property==AnimationProperty.x)return x;
+            if(property==AnimationProperty.y)return y;
+            if(property==AnimationProperty.rotation)return rotation;
+            if(property==AnimationProperty.scaleX)return scaleX;
+            if(property==AnimationProperty.scaleY)return scaleY;
+            if(property==AnimationProperty.opacity)return opacity;
             return restValues==null ? property.defaultValue : restValues[property.ordinal()];
         }
     }

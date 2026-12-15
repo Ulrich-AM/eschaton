@@ -10,7 +10,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 public final class AnimationController{
-    static final AnimationProperty[] properties=AnimationProperty.values();
+    static final AnimationProperty[] properties=AnimationProperty.freeze();
 
     public static final class State{
         public final String id,layer,clip;
@@ -31,13 +31,19 @@ public final class AnimationController{
         private final Map<String,Integer> indices=new HashMap<>();
         private final Map<String,State> states=new HashMap<>();
         public final String initialState;
+        private final int layoutHash;
 
         public Definition(String id,AnimationAssembly assembly,AnimationParameters.Definition parameters,
                           AnimationLayer.Definition[] layers,State[] states,String initialState){
             if(id==null||!id.matches("[A-Za-z][A-Za-z0-9_-]*")||layers.length>64||states.length>128)throw new IllegalArgumentException("invalid controller "+id);
             this.id=id;this.assembly=assembly;this.parameters=parameters;this.layers=layers.clone();
             java.util.Arrays.sort(this.layers,(a,b)->a.blend!=b.blend?Integer.compare(a.blend.ordinal(),b.blend.ordinal()):Integer.compare(a.priority,b.priority));
+            int hash=assembly.id.hashCode();
+            for(int i=0;i<assembly.size();i++)hash=31*hash+assembly.part(i).id.hashCode();
+            for(AnimationProperty property:properties)hash=31*hash+property.name().hashCode();
             for(int i=0;i<this.layers.length;i++){
+                this.layers[i].validateParameters(parameters);
+                hash=31*hash+this.layers[i].layoutHash();
                 if(indices.putIfAbsent(this.layers[i].id,i)!=null)throw new IllegalArgumentException("duplicate layer "+this.layers[i].id);
             }
             for(State s:states){
@@ -48,6 +54,7 @@ public final class AnimationController{
             }
             if(initialState!=null&&!this.states.containsKey(initialState))throw new IllegalArgumentException("unknown initial state "+initialState);
             this.initialState=initialState;
+            layoutHash=hash;
         }
 
         public int index(String id){
@@ -101,7 +108,7 @@ public final class AnimationController{
     public void write(arc.util.io.Writes out){
         java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();
         arc.util.io.Writes data=new arc.util.io.Writes(new java.io.DataOutputStream(bytes));
-        data.i(1);data.str(definition.id);data.str(definition.assembly.id);
+        data.i(1);data.str(definition.id);data.str(definition.assembly.id);data.i(definition.layoutHash);
         data.str(state==null?"":state);
         data.i(layers.length);
         for(AnimationLayer layer:layers){data.str(layer.definition.id);layer.write(data);}
@@ -115,7 +122,7 @@ public final class AnimationController{
         byte[] payload=in.b(count);
         try{
             arc.util.io.Reads data=new arc.util.io.Reads(new java.io.DataInputStream(new java.io.ByteArrayInputStream(payload)));
-            if(data.i()!=1||!definition.id.equals(data.str())||!definition.assembly.id.equals(data.str()))throw new IllegalArgumentException("controller version or id changed");
+            if(data.i()!=1||!definition.id.equals(data.str())||!definition.assembly.id.equals(data.str())||data.i()!=definition.layoutHash)throw new IllegalArgumentException("controller version or id changed");
             AnimationController result=new AnimationController(definition);
             String savedState=data.str();
             if(!savedState.isEmpty()&&!definition.states.containsKey(savedState))throw new IllegalArgumentException("state removed");
@@ -129,6 +136,7 @@ public final class AnimationController{
             return result;
         }catch(RuntimeException incompatible){
             //gameplay remains authoritative if cosmetic assets changed since saving
+            arc.util.Log.warn("Yugen animation controller @ restored defaults: @",definition.id,incompatible.getMessage());
             return new AnimationController(definition);
         }
     }

@@ -46,10 +46,12 @@ public final class AnimationPose{
         if(!clip.assemblyId.equals(assembly.id)){
             throw new IllegalArgumentException("clip " + clip.id + " does not target " + assembly.id);
         }
+        if(!Float.isFinite(frame))throw new IllegalArgumentException("nonfinite pose sample");
         reset();
         float time = Math.max(0f, Math.min(clip.durationFrames, frame));
         for(int i = 0; i < clip.trackCount(); i++){
             AnimationClip.Track track = clip.track(i);
+            if(track.part>=assembly.size())throw new IllegalArgumentException("track part outside assembly");
             local[track.part * stride + track.property.ordinal()] = track.sample(time);
         }
         resolve();
@@ -60,7 +62,7 @@ public final class AnimationPose{
             int i = assembly.transformIndex(o);
             AnimationAssembly.Part part = assembly.part(i);
             int n = i * stride;
-            float theta = (float)Math.toRadians(local[n + 2]);
+            double theta=Math.toRadians((double)local[n+2]%360d);
             float co = (float)Math.cos(theta), si = (float)Math.sin(theta);
             float sx = local[n + 3] * (part.mirrorX ? -1f : 1f);
             float sy = local[n + 4];

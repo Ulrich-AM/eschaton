@@ -53,7 +53,7 @@ public final class AnimationPlayer{
     public void stop(){pause();}
     public void resume(){if(clip!=null) playing=true;}
     public void speed(float value){
-        if(!Float.isFinite(value) || value<0f) throw new IllegalArgumentException("invalid playback speed");
+        if(!Float.isFinite(value) || value<0f || value>10000f) throw new IllegalArgumentException("invalid playback speed");
         speed=value;
     }
     public float speed(){return speed;}

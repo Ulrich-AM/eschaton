@@ -1,0 +1,96 @@
+{
+  "schemaVersion": 1,
+  "description": "Numerical fixtures for an independently developed editor. Absolute tolerance 0.0003.",
+  "fixtures": [
+    {
+      "id": "quadratic-in",
+      "type": "curve",
+      "mode": "easeIn",
+      "t": 0.5,
+      "expected": 0.25
+    },
+    {
+      "id": "quadratic-out",
+      "type": "curve",
+      "mode": "easeOut",
+      "t": 0.5,
+      "expected": 0.75
+    },
+    {
+      "id": "bezier-time",
+      "type": "curve",
+      "mode": "bezier",
+      "points": [
+        0.1,
+        0,
+        0.4,
+        1
+      ],
+      "t": 0.3125,
+      "expected": 0.5
+    },
+    {
+      "id": "shortest",
+      "type": "track",
+      "rotationMode": "shortest",
+      "keys": [
+        [
+          0,
+          350
+        ],
+        [
+          10,
+          10
+        ]
+      ],
+      "frame": 5,
+      "expected": 360
+    },
+    {
+      "id": "continuous",
+      "type": "track",
+      "rotationMode": "continuous",
+      "keys": [
+        [
+          0,
+          0
+        ],
+        [
+          10,
+          720
+        ]
+      ],
+      "frame": 5,
+      "expected": 360
+    },
+    {
+      "id": "masked-composition",
+      "type": "composition",
+      "rest": 5,
+      "base": 10,
+      "override": 20,
+      "overrideWeight": 0.5,
+      "additiveAbsolute": 7,
+      "expected": 17
+    },
+    {
+      "id": "pingpong",
+      "type": "clock",
+      "durationFrames": 10,
+      "fps": 60,
+      "elapsedTicks": 12,
+      "expectedFrame": 8,
+      "expectedDirection": -1
+    },
+    {
+      "id": "accelerating-rotor",
+      "type": "rotation",
+      "initialVelocity": 0,
+      "targetVelocity": 540,
+      "acceleration": 720,
+      "seconds": 1,
+      "expectedAngle": 337.5,
+      "expectedVelocity": 540
+    }
+  ]
+}

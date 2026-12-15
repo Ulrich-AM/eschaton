@@ -141,12 +141,26 @@ public final class AnimationAssetLoader{
 
     static AnimationCurve curve(JsonValue value,AnimationClip.Interpolation fallback){
         if(value==null) return new AnimationCurve(fallback);
-        if(value.isString()) return new AnimationCurve(AnimationClip.Interpolation.valueOf(value.asString()));
+        if(value.isString()){
+            AnimationClip.Interpolation mode=AnimationClip.Interpolation.valueOf(value.asString());
+            if(mode==AnimationClip.Interpolation.bezier)throw new IllegalArgumentException("bezier requires control points");
+            return new AnimationCurve(mode);
+        }
         if(!value.isObject() || !"bezier".equals(value.getString("mode",""))) throw new IllegalArgumentException("invalid curve");
         JsonValue points=value.require("points");
         if(!points.isArray() || points.size!=4) throw new IllegalArgumentException("bezier requires four control coordinates");
         for(JsonValue p:points) if(!p.isNumber()) throw new IllegalArgumentException("curve point must be numeric");
         return new AnimationCurve(AnimationClip.Interpolation.bezier,points.get(0).asFloat(),points.get(1).asFloat(),points.get(2).asFloat(),points.get(3).asFloat());
+    }
+
+    private static float strictNumber(JsonValue parent,String key,float fallback){
+        JsonValue value=parent.get(key);
+        if(value==null){
+            if(Float.isNaN(fallback))throw new IllegalArgumentException("missing numeric field "+key);
+            return fallback;
+        }
+        if(!value.isNumber()||!Float.isFinite(value.asFloat()))throw new IllegalArgumentException("invalid numeric field "+key);
+        return value.asFloat();
     }
 
     public static AnimationClip parseClip(String text, String filename, AnimationAssembly assembly){
@@ -212,14 +226,14 @@ public final class AnimationAssetLoader{
             ArrayList<AnimationClip.Event> events=new ArrayList<>();
             if(root.has("events")){
                 for(JsonValue e:array(root,"events",id)){
-                    events.add(new AnimationClip.Event(e.require("frame").asFloat(),requiredString(e,"id",id),e.getBoolean("reverse",false)));
+                    events.add(new AnimationClip.Event(strictNumber(e,"frame",Float.NaN),requiredString(e,"id",id),e.getBoolean("reverse",false)));
                 }
             }
             return new AnimationClip(
                 id, target,
-                root.require("durationFrames").asFloat(),
-                root.require("fps").asFloat(),
-                root.getFloat("speed", 1f),
+                strictNumber(root,"durationFrames",Float.NaN),
+                strictNumber(root,"fps",Float.NaN),
+                strictNumber(root,"speed",1f),
                 AnimationClip.LoopMode.valueOf(root.getString("loopMode",root.getBoolean("loop",false)?"loop":"once")),
                 parsed.toArray(new AnimationClip.Track[0]),events.toArray(new AnimationClip.Event[0])
             );

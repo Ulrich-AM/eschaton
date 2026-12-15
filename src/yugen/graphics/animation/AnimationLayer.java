@@ -42,6 +42,23 @@ public final class AnimationLayer{
             }
         }
 
+        void validateParameters(AnimationParameters.Definition parameters){
+            if(progress!=null&&progress.parameter>=parameters.size())throw new IllegalArgumentException(id+": invalid progress parameter");
+            for(ProceduralMotion.Definition motion:motions){
+                if(motion.mapping!=null&&motion.mapping.parameter>=parameters.size())throw new IllegalArgumentException(id+": invalid source parameter");
+            }
+        }
+
+        int layoutHash(){
+            int hash=31*id.hashCode()+blend.ordinal();
+            hash=31*hash+java.util.Arrays.hashCode(mask);
+            for(ProceduralMotion.Definition motion:motions){
+                hash=31*hash+motion.part;hash=31*hash+motion.property.name().hashCode();
+                hash=31*hash+motion.kind.ordinal();
+            }
+            return hash;
+        }
+
         public AnimationClip clip(String id){
             AnimationClip clip=clips.get(id);
             if(clip==null) throw new IllegalArgumentException(this.id+": unknown clip "+id);
@@ -66,9 +83,8 @@ public final class AnimationLayer{
         player=new AnimationPlayer(assembly,false);
         int size=assembly.size()*AnimationPose.stride;
         value=new float[size];coverage=new float[size];fromValue=new float[size];fromCoverage=new float[size];rest=new float[size];
-        AnimationPose restPose=new AnimationPose(assembly);
         for(int part=0;part<assembly.size();part++){
-            for(AnimationProperty p:AnimationProperty.values()) rest[part*AnimationPose.stride+p.ordinal()]=restPose.get(part,p);
+            for(AnimationProperty p:AnimationController.properties) rest[part*AnimationPose.stride+p.ordinal()]=assembly.part(part).rest(p);
         }
         motions=new ProceduralMotion[definition.motions.length];
         for(int i=0;i<motions.length;i++) motions[i]=new ProceduralMotion(definition.motions[i]);

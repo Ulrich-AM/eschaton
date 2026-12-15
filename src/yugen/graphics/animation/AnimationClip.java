@@ -54,6 +54,10 @@ public final class AnimationClip{
             this.rotationMode=rotationMode;
             if(segments != null && segments.length != frames.length-1) throw new IllegalArgumentException("one curve per segment required");
             curves=new AnimationCurve[frames.length-1];
+            if(interpolation==Interpolation.bezier){
+                if(segments==null)throw new IllegalArgumentException("bezier needs explicit segment curves");
+                for(AnimationCurve segment:segments)if(segment==null)throw new IllegalArgumentException("bezier needs explicit segment curves");
+            }
             AnimationCurve fallback=new AnimationCurve(interpolation);
             for(int i=0;i<curves.length;i++) curves[i]=segments == null || segments[i] == null ? fallback : segments[i];
             this.frames = frames.clone();
@@ -68,7 +72,7 @@ public final class AnimationClip{
                 property.validate(values[i]);
                 previous = time;
                 if(i>0 && property==AnimationProperty.rotation && rotationMode==RotationMode.shortest){
-                    float difference=values[i]-this.values[i-1];
+                    double difference=(double)values[i]-this.values[i-1];
                     this.values[i]=this.values[i-1]+(float)(((difference+180d)%360d+360d)%360d-180d);
                 }
             }
@@ -79,6 +83,7 @@ public final class AnimationClip{
         }
 
         public float sample(float frame){
+            if(!Float.isFinite(frame))throw new IllegalArgumentException("nonfinite keyframe sample");
             if(frame <= frames[0]) return values[0];
             int last = frames.length - 1;
             if(frame >= frames[last]) return values[last];
@@ -92,7 +97,7 @@ public final class AnimationClip{
             float t = (frame - frames[low]) / (frames[high] - frames[low]);
             if(property.discrete()) return values[low];
             t=curves[low].evaluate(t);
-            return values[low] + (values[high] - values[low]) * t;
+            return (float)((1d-t)*values[low]+t*values[high]);
         }
     }
 
@@ -110,10 +115,10 @@ public final class AnimationClip{
 
     public AnimationClip(String id,String assemblyId,float durationFrames,float fps,float speed,
                          LoopMode loopMode,Track[] tracks,Event[] events){
-        if(loopMode == null || events == null || events.length>512 || tracks == null || tracks.length>1024 || id == null || id.trim().isEmpty() || assemblyId == null || assemblyId.trim().isEmpty()
-            || !Float.isFinite(durationFrames) || durationFrames <= 0f
-            || !Float.isFinite(fps) || fps <= 0f || fps > 240f
-            || !Float.isFinite(speed) || speed <= 0f){
+        if(loopMode == null || events == null || events.length>512 || tracks == null || tracks.length>1024 || id == null || !id.matches("[A-Za-z][A-Za-z0-9_-]*") || assemblyId == null || !assemblyId.matches("[A-Za-z][A-Za-z0-9_-]*")
+            || !Float.isFinite(durationFrames) || durationFrames <= 0f || durationFrames>10_000_000f
+            || !Float.isFinite(fps) || fps < 0.001f || fps > 240f
+            || !Float.isFinite(speed) || speed <= 0f || speed>10000f){
             throw new IllegalArgumentException("invalid animation clip metadata");
         }
         this.id = id;
