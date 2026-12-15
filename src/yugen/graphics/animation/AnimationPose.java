@@ -9,6 +9,7 @@ package yugen.graphics.animation;
 public final class AnimationPose{
     public final AnimationAssembly assembly;
     private final float[] local;
+    private final double[] rotation;
     private final float[] a, b, c, d, tx, ty, alpha;
     private static final AnimationProperty[] properties=AnimationProperty.freeze();
     static final int stride=properties.length;
@@ -17,6 +18,7 @@ public final class AnimationPose{
         this.assembly = assembly;
         int n = assembly.size();
         local = new float[n * stride];
+        rotation=new double[n];
         a = new float[n];
         b = new float[n];
         c = new float[n];
@@ -35,6 +37,7 @@ public final class AnimationPose{
             local[n] = p.x;
             local[n + 1] = p.y;
             local[n + 2] = p.rotation;
+            rotation[i]=p.rotation;
             local[n + 3] = p.scaleX;
             local[n + 4] = p.scaleY;
             local[n + 5] = p.opacity;
@@ -52,7 +55,7 @@ public final class AnimationPose{
         for(int i = 0; i < clip.trackCount(); i++){
             AnimationClip.Track track = clip.track(i);
             if(track.part>=assembly.size())throw new IllegalArgumentException("track part outside assembly");
-            local[track.part * stride + track.property.ordinal()] = track.sample(time);
+            set(track.part,track.property,track.sample(time));
         }
         resolve();
     }
@@ -62,7 +65,7 @@ public final class AnimationPose{
             int i = assembly.transformIndex(o);
             AnimationAssembly.Part part = assembly.part(i);
             int n = i * stride;
-            double theta=Math.toRadians((double)local[n+2]%360d);
+            double theta=Math.toRadians(rotation[i]%360d);
             float co = (float)Math.cos(theta), si = (float)Math.sin(theta);
             float sx = local[n + 3] * (part.mirrorX ? -1f : 1f);
             float sy = local[n + 4];
@@ -88,7 +91,21 @@ public final class AnimationPose{
 
     void set(int part,AnimationProperty property,float value){
         local[part*stride+property.ordinal()]=property.bounded(value);
+        if(property==AnimationProperty.rotation)rotation[part]=value;
     }
+
+    //keep unwrapped angles in double precision through weighting and composition
+    //reduce only when resolving the final trigonometric transform
+    void blendRotation(int part,double value,float weight,boolean additive,double rest){
+        if(weight<=0f)return;
+        double old=rotation[part];
+        double next=additive?old+(value-rest)*weight:(1d-weight)*old+value*weight;
+        if(!Double.isFinite(next))throw new IllegalArgumentException("nonfinite composed rotation");
+        rotation[part]=next;
+        local[part*stride+AnimationProperty.rotation.ordinal()]=(float)next;
+    }
+
+    public double rotation(int part){return rotation[part];}
 
     public float get(int part, AnimationProperty property){
         return local[part * stride + property.ordinal()];

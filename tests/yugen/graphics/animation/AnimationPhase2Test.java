@@ -264,4 +264,94 @@ public class AnimationPhase2Test{
         assertTrue(controllers[1].layer("rotor").motion(0).angle()>1000);
         assertNotSame(controllers[0].pose,controllers[1].pose);
     }
+
+    private static AnimationController eventController(AnimationAssembly rig,AnimationLayer.TransitionEvents policy){
+        AnimationClip a=new AnimationClip("a",rig.id,20,60,1,AnimationClip.LoopMode.once,new AnimationClip.Track[0],
+            new AnimationClip.Event[]{new AnimationClip.Event(1,"before",false),new AnimationClip.Event(8,"outgoing",false)});
+        AnimationClip b=new AnimationClip("b",rig.id,20,60,1,AnimationClip.LoopMode.once,new AnimationClip.Track[0],
+            new AnimationClip.Event[]{new AnimationClip.Event(2,"early",false),new AnimationClip.Event(5,"boundary",false),
+                new AnimationClip.Event(6,"after",false),new AnimationClip.Event(19,"late",false)});
+        return controller(rig,new AnimationLayer.Definition(rig,"events",0,AnimationLayer.Blend.override,1,true,
+            all(rig),new AnimationClip[]{a,b},"a",null,new ProceduralMotion.Definition[0],policy));
+    }
+
+    @Test void transitionEventsAreSubdivisionIndependent(){
+        AnimationAssembly rig=assembly();
+        for(AnimationLayer.TransitionEvents policy:AnimationLayer.TransitionEvents.values()){
+            List<String> coarse=new ArrayList<>(),fine=new ArrayList<>();
+            for(int variant=0;variant<2;variant++){
+                AnimationController c=eventController(rig,policy);
+                List<String> seen=variant==0?coarse:fine;
+                c.events(e->seen.add(e.id));
+                c.advance(2);
+                c.layer("events").transition("b",5,linear);
+                if(variant==0)c.advance(1000);
+                else for(int i=0;i<20;i++)c.advance(1);
+                assertEquals(1,c.layer("events").player.progress(),eps);
+            }
+            assertEquals(coarse,fine);
+            assertEquals(policy==AnimationLayer.TransitionEvents.deliver?
+                List.of("before","early","boundary","after","late"):List.of("before","after","late"),coarse);
+        }
+    }
+
+    @Test void interruptedTransitionDoesNotReplayOutgoingEvents(){
+        AnimationAssembly rig=assembly();
+        for(AnimationLayer.TransitionEvents policy:AnimationLayer.TransitionEvents.values()){
+            AnimationController c=eventController(rig,policy);
+            List<String> seen=new ArrayList<>();c.events(e->seen.add(e.id));
+            c.layer("events").transition("b",5,linear);
+            c.advance(3);
+            c.layer("events").transition("a",2,linear);
+            c.advance(20);
+            assertEquals(policy==AnimationLayer.TransitionEvents.deliver?
+                List.of("early","before","outgoing"):List.of("outgoing"),seen);
+        }
+    }
+
+    @Test void longRunningRotationPreservesWeightedUnwrappedAngle(){
+        AnimationAssembly rig=assembly();
+        AnimationController c=new AnimationController(definition(rig));
+        int rotor=rig.index("rotor");
+        AnimationLayer layer=c.layer("rotor");
+        layer.weight(.25f);
+        ProceduralMotion motion=layer.motion(0);
+        double initial=3600000000d+12d;
+        motion.restore(initial,0,540,(float)initial,true);
+        c.parameters.set("shooting",1);
+        c.parameters.set("aim",0);
+        c.advance(1);
+        assertEquals(initial+9,motion.angle(),1e-6);
+        assertEquals((initial+9)*.25,c.pose.rotation(rotor),1e-6);
+        double theta=Math.toRadians(((initial+9)*.25)%360);
+        assertEquals(Math.cos(theta),c.pose.a(rotor),eps);
+        float previous=c.pose.a(rotor);
+        c.advance(1);
+        assertNotEquals(previous,c.pose.a(rotor));
+        assertEquals(initial+18,motion.angle(),1e-6);
+        ByteArrayOutputStream bytes=new ByteArrayOutputStream();
+        c.write(new Writes(new DataOutputStream(bytes)));
+        AnimationController restored=AnimationController.read(c.definition,new Reads(new DataInputStream(new ByteArrayInputStream(bytes.toByteArray()))));
+        assertEquals(c.pose.rotation(rotor),restored.pose.rotation(rotor),1e-6);
+        assertEquals(c.pose.a(rotor),restored.pose.a(rotor),eps);
+    }
+
+    @Test void crossLayerStateRequestsRetainOutgoingClock(){
+        AnimationAssembly rig=assembly();
+        int body=rig.index("body"),barrel=rig.index("barrel");
+        AnimationClip a=simple(rig,"a",AnimationClip.LoopMode.once,track(body,AnimationProperty.rotation,0,90));
+        AnimationClip b=simple(rig,"b",AnimationClip.LoopMode.once,track(barrel,AnimationProperty.x,5,15));
+        AnimationController c=new AnimationController(new AnimationController.Definition("states",rig,
+            new AnimationParameters.Definition(new String[0],new float[0]),
+            new AnimationLayer.Definition[]{layer(rig,"first",0,AnimationLayer.Blend.override,1,all(rig),a),
+                layer(rig,"second",1,AnimationLayer.Blend.override,1,all(rig),b)},
+            new AnimationController.State[]{new AnimationController.State("one","first","a",0,linear),
+                new AnimationController.State("two","second","b",0,linear)},"one"));
+        c.advance(3);c.request("two");c.advance(2);
+        assertEquals("two",c.state());
+        assertTrue(c.layer("first").enabled());
+        assertEquals(.5f,c.layer("first").player.progress(),eps);
+        assertEquals(45,c.pose.get(body,AnimationProperty.rotation),eps);
+        assertEquals(7,c.pose.get(barrel,AnimationProperty.x),eps);
+    }
 }

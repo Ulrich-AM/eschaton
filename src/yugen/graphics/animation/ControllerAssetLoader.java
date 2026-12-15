@@ -99,7 +99,8 @@ public final class ControllerAssetLoader{
                     layers.add(new AnimationLayer.Definition(assembly,layerId,raw.getInt("priority",0),
                         AnimationLayer.Blend.valueOf(raw.getString("blend","override")),number(raw,"weight",1f),
                         raw.getBoolean("enabled",true),mask,layerClips.toArray(new AnimationClip[0]),raw.getString("initial",null),
-                        mapping(raw.get("progress"),parameters),sources.toArray(new ProceduralMotion.Definition[0])));
+                        mapping(raw.get("progress"),parameters),sources.toArray(new ProceduralMotion.Definition[0]),
+                        AnimationLayer.TransitionEvents.valueOf(raw.getString("transitionEvents","deliver"))));
                 }catch(RuntimeException e){throw new IllegalArgumentException("layer "+layerId+": "+e.getMessage(),e);}
             }
             ArrayList<AnimationController.State> states=new ArrayList<>();

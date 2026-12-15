@@ -11,11 +11,13 @@ import java.util.Map;
 
 public final class AnimationLayer{
     public enum Blend{override,additive}
+    public enum TransitionEvents{deliver,suppress}
 
     public static final class Definition{
         public final String id;
         public final int priority;
         public final Blend blend;
+        public final TransitionEvents transitionEvents;
         public final float weight;
         public final boolean enabled;
         public final String initial;
@@ -26,6 +28,14 @@ public final class AnimationLayer{
 
         public Definition(AnimationAssembly assembly,String id,int priority,Blend blend,float weight,boolean enabled,
                           boolean[] mask,AnimationClip[] clips,String initial,ParameterMapping progress,ProceduralMotion.Definition[] motions){
+            this(assembly,id,priority,blend,weight,enabled,mask,clips,initial,progress,motions,TransitionEvents.deliver);
+        }
+
+        public Definition(AnimationAssembly assembly,String id,int priority,Blend blend,float weight,boolean enabled,
+                          boolean[] mask,AnimationClip[] clips,String initial,ParameterMapping progress,ProceduralMotion.Definition[] motions,
+                          TransitionEvents transitionEvents){
+            if(transitionEvents==null)throw new IllegalArgumentException("missing transition event policy");
+            this.transitionEvents=transitionEvents;
             if(id==null || !id.matches("[A-Za-z][A-Za-z0-9_-]*") || blend==null || !Float.isFinite(weight) || weight<0 || weight>1
                 || mask.length!=assembly.size()*AnimationPose.stride || motions.length>128) throw new IllegalArgumentException("invalid layer "+id);
             this.id=id;this.priority=priority;this.blend=blend;this.weight=weight;this.enabled=enabled;
@@ -72,7 +82,8 @@ public final class AnimationLayer{
     public final AnimationPlayer player;
     private final ProceduralMotion[] motions;
     private final float[] value,coverage,fromValue,fromCoverage,rest;
-    private float elapsed,duration;
+    private double elapsed;
+    private float duration;
     private AnimationCurve easing;
     private boolean transitioning;
     private float weight;
@@ -117,7 +128,7 @@ public final class AnimationLayer{
 
     private void mixTransition(){
         if(!transitioning)return;
-        float t=easing.evaluate(Math.min(1f,elapsed/duration));
+        float t=easing.evaluate((float)Math.min(1d,elapsed/duration));
         //interpolate premultiplied contributions so missing tracks reveal the lower layer
         for(int i=0;i<value.length;i++){
             float old=fromCoverage[i]*(1f-t), next=coverage[i]*t, sum=old+next;
@@ -135,7 +146,7 @@ public final class AnimationLayer{
         System.arraycopy(value,0,fromValue,0,value.length);
         System.arraycopy(coverage,0,fromCoverage,0,coverage.length);
         player.play(clip,0f,true);
-        elapsed=0f;duration=ticks;easing=curve;transitioning=ticks>0f;
+        elapsed=0d;duration=ticks;easing=curve;transitioning=ticks>0f;
         sampleTracks();
         mixTransition();
     }
@@ -152,12 +163,22 @@ public final class AnimationLayer{
         if(definition.progress!=null){
             player.seek(definition.progress.map(parameters));
         }else{
-            player.events(weight>0f && !transitioning?sink:null);
-            player.advance(ticks);
+            AnimationPlayer.EventSink active=weight>0f?sink:null;
+            if(transitioning && definition.transitionEvents==TransitionEvents.suppress){
+                //split at the exact fade boundary and discard only crossings inside the fade
+                double silent=Math.min((double)ticks,duration-elapsed);
+                player.events(null);
+                player.advancePrecise(silent);
+                player.events(active);
+                player.advancePrecise(ticks-silent);
+            }else{
+                player.events(active);
+                player.advance(ticks);
+            }
         }
         sampleTracks();
         if(transitioning){
-            elapsed=Math.min(duration,elapsed+ticks);
+            elapsed=Math.min((double)duration,elapsed+ticks);
             mixTransition();
         }
         for(ProceduralMotion motion:motions)motion.advance(parameters,ticks);
@@ -166,6 +187,10 @@ public final class AnimationLayer{
     private void applyValue(AnimationPose pose,int part,AnimationProperty property,float v,float w,boolean offset){
         if(w<=0f)return;
         float old=pose.get(part,property), result;
+        if(property==AnimationProperty.rotation){
+            pose.blendRotation(part,v,w,definition.blend==Blend.additive,offset?0f:rest[part*AnimationPose.stride+property.ordinal()]);
+            return;
+        }
         if(definition.blend==Blend.override){
             result=property.discrete()?(w>=0.5f?v:old):old+(v-old)*w;
         }else{
@@ -190,7 +215,11 @@ public final class AnimationLayer{
         }
         for(ProceduralMotion motion:motions){
             ProceduralMotion.Definition d=motion.definition;
-            applyValue(pose,d.part,d.property,motion.value(),weight*d.weight,true);
+            if(d.kind==ProceduralMotion.Kind.rotation && d.property==AnimationProperty.rotation){
+                pose.blendRotation(d.part,motion.angle()+d.offset,weight*d.weight,definition.blend==Blend.additive,0d);
+            }else{
+                applyValue(pose,d.part,d.property,motion.value(),weight*d.weight,true);
+            }
         }
     }
 
@@ -202,7 +231,7 @@ public final class AnimationLayer{
         out.f(player.progress());out.b(player.direction());out.f(player.speed());out.bool(player.playing());
         out.bool(transitioning);
         if(transitioning){
-            out.f(elapsed);out.f(duration);easing.write(out);
+            out.f((float)elapsed);out.f(duration);easing.write(out);
             out.i(fromValue.length);
             for(int i=0;i<fromValue.length;i++){out.f(fromValue[i]);out.f(fromCoverage[i]);}
         }
@@ -221,7 +250,7 @@ public final class AnimationLayer{
         transitioning=in.bool();
         if(transitioning){
             elapsed=in.f();duration=in.f();easing=AnimationCurve.read(in);
-            if(!Float.isFinite(elapsed)||!Float.isFinite(duration)||elapsed<0f||duration<=0f||elapsed>duration)throw new IllegalArgumentException("invalid saved transition");
+            if(!Double.isFinite(elapsed)||!Float.isFinite(duration)||elapsed<0f||duration<=0f||elapsed>duration)throw new IllegalArgumentException("invalid saved transition");
             if(in.i()!=fromValue.length)throw new IllegalArgumentException("saved pose layout changed");
             for(int i=0;i<fromValue.length;i++){
                 fromValue[i]=in.f();fromCoverage[i]=in.f();
