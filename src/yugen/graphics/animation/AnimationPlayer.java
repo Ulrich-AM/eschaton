@@ -107,8 +107,12 @@ public final class AnimationPlayer{
     private static double mod(double n,double d){double r=n%d;return r<0?r+d:r;}
 
     public void advance(float deltaTicks){
-        if(!playing || clip==null || !Float.isFinite(deltaTicks) || deltaTicks<=0f || speed==0f) return;
-        double remaining=(double)deltaTicks*clip.fps/60d*clip.speed*speed;
+        advancePrecise(deltaTicks);
+    }
+
+    void advancePrecise(double deltaTicks){
+        if(!playing || clip==null || !Double.isFinite(deltaTicks) || deltaTicks<=0f || speed==0f) return;
+        double remaining=deltaTicks*clip.fps/60d*clip.speed*speed;
         double length=clip.durationFrames;
         eventBudget=256;
         skippedBoundaries=0;

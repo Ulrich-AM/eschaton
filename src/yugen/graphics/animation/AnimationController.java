@@ -96,6 +96,7 @@ public final class AnimationController{
         State next=definition.states.get(id);
         if(next==null)throw new IllegalArgumentException("unknown state "+id);
         if(id.equals(state))return;
+        //state requests are layer scoped and never stop unrelated layer clocks
         String old=state;
         layer(next.layer).transition(next.clip,next.transitionTicks,next.easing);
         state=id;
