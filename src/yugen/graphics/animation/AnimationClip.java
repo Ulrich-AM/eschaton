@@ -10,7 +10,23 @@ import java.util.Set;
 
 public final class AnimationClip{
     public enum Interpolation{
-        step, linear, smooth
+        step, linear, smooth, easeIn, easeOut, easeInOut, bezier
+    }
+
+    public enum RotationMode{direct, shortest, continuous}
+    public enum LoopMode{once, loop, pingPong}
+
+    public static final class Event{
+        public final float frame;
+        public final String id;
+        public final boolean reverse;
+
+        public Event(float frame,String id,boolean reverse){
+            if(!Float.isFinite(frame) || frame < 0f || id == null || !id.matches("[A-Za-z][A-Za-z0-9_-]*")){
+                throw new IllegalArgumentException("invalid timeline event");
+            }
+            this.frame=frame; this.id=id; this.reverse=reverse;
+        }
     }
 
     public static final class Track{
@@ -18,16 +34,28 @@ public final class AnimationClip{
         public final AnimationProperty property;
         public final Interpolation interpolation;
         private final float[] frames, values;
+        private final AnimationCurve[] curves;
+        public final RotationMode rotationMode;
 
         public Track(int part, AnimationProperty property, Interpolation interpolation,
                      float[] frames, float[] values){
-            if(property == null || interpolation == null || frames == null || values == null
+            this(part,property,interpolation,frames,values,null,RotationMode.direct);
+        }
+
+        public Track(int part, AnimationProperty property, Interpolation interpolation,
+                     float[] frames,float[] values,AnimationCurve[] segments,RotationMode rotationMode){
+            if(part < 0 || rotationMode == null || property == null || interpolation == null || frames == null || values == null
                 || frames.length == 0 || frames.length != values.length || frames.length > 512){
                 throw new IllegalArgumentException("invalid keyframe track");
             }
             this.part = part;
             this.property = property;
             this.interpolation = interpolation;
+            this.rotationMode=rotationMode;
+            if(segments != null && segments.length != frames.length-1) throw new IllegalArgumentException("one curve per segment required");
+            curves=new AnimationCurve[frames.length-1];
+            AnimationCurve fallback=new AnimationCurve(interpolation);
+            for(int i=0;i<curves.length;i++) curves[i]=segments == null || segments[i] == null ? fallback : segments[i];
             this.frames = frames.clone();
             this.values = values.clone();
 
@@ -39,6 +67,10 @@ public final class AnimationClip{
                 }
                 property.validate(values[i]);
                 previous = time;
+                if(i>0 && property==AnimationProperty.rotation && rotationMode==RotationMode.shortest){
+                    float difference=values[i]-this.values[i-1];
+                    this.values[i]=this.values[i-1]+(float)(((difference+180d)%360d+360d)%360d-180d);
+                }
             }
         }
 
@@ -58,8 +90,8 @@ public final class AnimationClip{
                 else low = middle;
             }
             float t = (frame - frames[low]) / (frames[high] - frames[low]);
-            if(interpolation == Interpolation.step) return values[low];
-            if(interpolation == Interpolation.smooth) t = t * t * (3f - 2f * t);
+            if(property.discrete()) return values[low];
+            t=curves[low].evaluate(t);
             return values[low] + (values[high] - values[low]) * t;
         }
     }
@@ -68,10 +100,17 @@ public final class AnimationClip{
     public final float durationFrames, fps, speed;
     public final boolean loop;
     private final Track[] tracks;
+    public final LoopMode loopMode;
+    private final Event[] events;
 
     public AnimationClip(String id, String assemblyId, float durationFrames, float fps,
                          float speed, boolean loop, Track[] tracks){
-        if(id == null || id.trim().isEmpty() || assemblyId == null || assemblyId.trim().isEmpty()
+        this(id,assemblyId,durationFrames,fps,speed,loop ? LoopMode.loop : LoopMode.once,tracks,new Event[0]);
+    }
+
+    public AnimationClip(String id,String assemblyId,float durationFrames,float fps,float speed,
+                         LoopMode loopMode,Track[] tracks,Event[] events){
+        if(loopMode == null || events == null || events.length>512 || tracks == null || tracks.length>1024 || id == null || id.trim().isEmpty() || assemblyId == null || assemblyId.trim().isEmpty()
             || !Float.isFinite(durationFrames) || durationFrames <= 0f
             || !Float.isFinite(fps) || fps <= 0f || fps > 240f
             || !Float.isFinite(speed) || speed <= 0f){
@@ -82,7 +121,13 @@ public final class AnimationClip{
         this.durationFrames = durationFrames;
         this.fps = fps;
         this.speed = speed;
-        this.loop = loop;
+        this.loopMode=loopMode;
+        this.loop=loopMode!=LoopMode.once;
+        this.events=events.clone();
+        java.util.Arrays.sort(this.events,java.util.Comparator.comparingDouble(e -> e.frame));
+        for(Event event : this.events){
+            if(event.frame>durationFrames) throw new IllegalArgumentException(id+": event outside clip");
+        }
         this.tracks = tracks.clone();
 
         Set<String> targets = new HashSet<>();
@@ -95,6 +140,9 @@ public final class AnimationClip{
             }
         }
     }
+
+    public int eventCount(){return events.length;}
+    public Event event(int index){return events[index];}
 
     public int trackCount(){
         return tracks.length;

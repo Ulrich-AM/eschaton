@@ -10,7 +10,8 @@ public final class AnimationPose{
     public final AnimationAssembly assembly;
     private final float[] local;
     private final float[] a, b, c, d, tx, ty, alpha;
-    private static final int stride = AnimationProperty.values().length;
+    private static final AnimationProperty[] properties=AnimationProperty.values();
+    static final int stride=properties.length;
 
     public AnimationPose(AnimationAssembly assembly){
         this.assembly = assembly;
@@ -37,6 +38,7 @@ public final class AnimationPose{
             local[n + 3] = p.scaleX;
             local[n + 4] = p.scaleY;
             local[n + 5] = p.opacity;
+            for(int j=6;j<stride;j++) local[n+j]=properties[j].defaultValue;
         }
     }
 
@@ -53,7 +55,7 @@ public final class AnimationPose{
         resolve();
     }
 
-    private void resolve(){
+    void resolve(){
         for(int o = 0; o < assembly.size(); o++){
             int i = assembly.transformIndex(o);
             AnimationAssembly.Part part = assembly.part(i);
@@ -68,7 +70,7 @@ public final class AnimationPose{
             if(parent < 0){
                 a[i] = la; b[i] = lb; c[i] = lc; d[i] = ld;
                 tx[i] = local[n]; ty[i] = local[n + 1];
-                alpha[i] = local[n + 5];
+                alpha[i] = local[n + 5] * (local[n+6]>=0.5f ? 1f : 0f);
             }else{
                 //a parent's mirror also transforms the child's translation and rotation
                 a[i] = a[parent] * la + b[parent] * lc;
@@ -77,9 +79,13 @@ public final class AnimationPose{
                 d[i] = c[parent] * lb + d[parent] * ld;
                 tx[i] = tx[parent] + a[parent] * local[n] + b[parent] * local[n + 1];
                 ty[i] = ty[parent] + c[parent] * local[n] + d[parent] * local[n + 1];
-                alpha[i] = alpha[parent] * local[n + 5];
+                alpha[i] = alpha[parent] * local[n + 5] * (local[n+6]>=0.5f ? 1f : 0f);
             }
         }
+    }
+
+    void set(int part,AnimationProperty property,float value){
+        local[part*stride+property.ordinal()]=property.bounded(value);
     }
 
     public float get(int part, AnimationProperty property){

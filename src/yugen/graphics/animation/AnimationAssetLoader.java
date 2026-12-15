@@ -40,7 +40,7 @@ public final class AnimationAssetLoader{
         try{
             JsonValue result = new JsonReader().parse(source);
             if(result == null || !result.isObject()) throw new IllegalArgumentException("root must be an object");
-            if(result.getInt("schemaVersion", -1) != schemaVersion){
+            if(result.getInt("schemaVersion", -1) != 1 && result.getInt("schemaVersion", -1) != 2){
                 throw new IllegalArgumentException("unsupported schemaVersion " + result.getInt("schemaVersion", -1));
             }
             return result;
@@ -121,6 +121,16 @@ public final class AnimationAssetLoader{
         }
     }
 
+    static AnimationCurve curve(JsonValue value,AnimationClip.Interpolation fallback){
+        if(value==null) return new AnimationCurve(fallback);
+        if(value.isString()) return new AnimationCurve(AnimationClip.Interpolation.valueOf(value.asString()));
+        if(!value.isObject() || !"bezier".equals(value.getString("mode",""))) throw new IllegalArgumentException("invalid curve");
+        JsonValue points=value.require("points");
+        if(!points.isArray() || points.size!=4) throw new IllegalArgumentException("bezier requires four control coordinates");
+        for(JsonValue p:points) if(!p.isNumber()) throw new IllegalArgumentException("curve point must be numeric");
+        return new AnimationCurve(AnimationClip.Interpolation.bezier,points.get(0).asFloat(),points.get(1).asFloat(),points.get(2).asFloat(),points.get(3).asFloat());
+    }
+
     public static AnimationClip parseClip(String text, String filename, AnimationAssembly assembly){
         try{
             JsonValue root = json(text, filename);
@@ -164,16 +174,36 @@ public final class AnimationAssetLoader{
                     k++;
                 }
 
-                parsed.add(new AnimationClip.Track(part, property, interpolation, frames, values));
+                boolean extended=root.getInt("schemaVersion")==2;
+                if(!extended && (track.has("segments") || track.has("rotationMode") || interpolation.ordinal()>2 || property.ordinal()>5)){
+                    throw new IllegalArgumentException("extended track requires schemaVersion 2");
+                }
+                AnimationCurve[] segments=null;
+                if(track.has("segments")){
+                    JsonValue raw=array(track,"segments",partId);
+                    if(raw.size!=frames.length-1) throw new IllegalArgumentException("incorrect segment count");
+                    segments=new AnimationCurve[raw.size];
+                    int s=0;
+                    for(JsonValue v:raw) segments[s++]=curve(v,interpolation);
+                }
+                parsed.add(new AnimationClip.Track(part,property,interpolation,frames,values,segments,
+                    AnimationClip.RotationMode.valueOf(track.getString("rotationMode","direct"))));
             }
 
+            if(root.getInt("schemaVersion")==1 && (root.has("events") || root.has("loopMode"))) throw new IllegalArgumentException("events and loopMode require schemaVersion 2");
+            ArrayList<AnimationClip.Event> events=new ArrayList<>();
+            if(root.has("events")){
+                for(JsonValue e:array(root,"events",id)){
+                    events.add(new AnimationClip.Event(e.require("frame").asFloat(),requiredString(e,"id",id),e.getBoolean("reverse",false)));
+                }
+            }
             return new AnimationClip(
                 id, target,
                 root.require("durationFrames").asFloat(),
                 root.require("fps").asFloat(),
                 root.getFloat("speed", 1f),
-                root.getBoolean("loop", false),
-                parsed.toArray(new AnimationClip.Track[0])
+                AnimationClip.LoopMode.valueOf(root.getString("loopMode",root.getBoolean("loop",false)?"loop":"once")),
+                parsed.toArray(new AnimationClip.Track[0]),events.toArray(new AnimationClip.Event[0])
             );
         }catch(RuntimeException error){
             throw new IllegalArgumentException(filename + ": " + error.getMessage(), error);

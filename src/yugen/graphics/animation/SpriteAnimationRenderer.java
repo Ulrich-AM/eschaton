@@ -38,6 +38,7 @@ public final class SpriteAnimationRenderer{
         float oldZ = Draw.z();
 
         try{
+            Draw.mixcol();
             for(int order = 0; order < assembly.size(); order++){
                 int i = assembly.renderIndex(order);
                 float opacity = pose.opacity(i);
@@ -52,7 +53,7 @@ public final class SpriteAnimationRenderer{
                 float a = pose.a(i), b = pose.b(i), c = pose.c(i), d = pose.d(i);
                 float x = worldX + pose.x(i), y = worldY + pose.y(i);
 
-                Draw.color(1f, 1f, 1f, opacity);
+                Draw.color(pose.get(i,AnimationProperty.tintR),pose.get(i,AnimationProperty.tintG),pose.get(i,AnimationProperty.tintB),opacity);
                 Fill.quad(regions[i],
                     x + a * left + b * bottom, y + c * left + d * bottom,
                     x + a * left + b * top,    y + c * left + d * top,
