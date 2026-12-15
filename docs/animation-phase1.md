@@ -1,5 +1,7 @@
 # Yugen timeline animation framework, Phase 1
 
+Phase 2 extends this contract without requiring changes to the original schema 1 files. See [Phase 2 runtime and schema documentation](animation-phase2.md).
+
 ## Scope
 
 This branch implements only 2D sprite animation. It deliberately does **not** render 3D geometry, import meshes, support a visual editor, introduce blend layers or replace Mindustry's existing part system.
@@ -111,5 +113,5 @@ Passing Java tests and JAR packaging **does not** establish that these in-game s
 1. Put one or more PNGs under `assets/sprites/blocks/`. Mindustry prefixes their atlas names with `yugen-`, unless a special prefix is already present.
 2. Copy the example assembly JSON, assign a unique stable assembly ID and distinct part IDs, and choose world-unit sprite dimensions and pivots.
 3. Copy the clip JSON and target its assembly and part IDs. Define fps, duration and ordered keyframes.
-4. For a simple block, load the assembly and clips once in `Block.init`, create a player per `Building`, call `advance(Time.delta)` in `updateTile`, and draw the stored pose with a shared sprite renderer.
+4. For a simple block, load the assembly and clips once using a guarded loader called from both `Block.init` and `Block.load`, create a player per `Building`, call `advance(Time.delta)` in `updateTile`, and draw the stored pose with a shared sprite renderer.
 5. Do not put keyframes in Java and do not trigger gameplay actions based on animation frames. Use normal Mindustry building IO to serialize gameplay state.
