@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 2,
+  "type": "clip",
+  "id": "deploy",
+  "assembly": "test-turret",
+  "fps": 60,
+  "durationFrames": 54,
+  "loopMode": "once",
+  "tracks": [
+    {
+      "part": "left",
+      "property": "rotation",
+      "interpolation": "smooth",
+      "keys": [
+        [
+          0,
+          0
+        ],
+        [
+          20,
+          18
+        ],
+        [
+          54,
+          75
+        ]
+      ],
+      "segments": [
+        "easeIn",
+        {
+          "mode": "bezier",
+          "points": [
+            0.2,
+            0.1,
+            0.7,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "part": "right",
+      "property": "rotation",
+      "interpolation": "smooth",
+      "keys": [
+        [
+          0,
+          0
+        ],
+        [
+          54,
+          -75
+        ]
+      ]
+    }
+  ],
+  "events": [
+    {
+      "id": "deploySteam",
+      "frame": 30,
+      "reverse": false
+    }
+  ]
+}

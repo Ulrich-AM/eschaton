@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 2,
+  "type": "clip",
+  "id": "stowed",
+  "assembly": "test-turret",
+  "fps": 60,
+  "durationFrames": 1,
+  "loopMode": "once",
+  "tracks": [
+    {
+      "part": "left",
+      "property": "rotation",
+      "interpolation": "smooth",
+      "keys": [
+        [
+          0,
+          0
+        ],
+        [
+          1,
+          0
+        ]
+      ]
+    },
+    {
+      "part": "right",
+      "property": "rotation",
+      "interpolation": "smooth",
+      "keys": [
+        [
+          0,
+          0
+        ],
+        [
+          1,
+          0
+        ]
+      ]
+    }
+  ]
+}

@@ -1,0 +1,81 @@
+{
+  "schemaVersion": 2,
+  "type": "assembly",
+  "id": "test-turret",
+  "parts": [
+    {
+      "id": "base",
+      "sprite": "yugen-test-turret",
+      "width": 32,
+      "height": 32,
+      "drawOrder": 0
+    },
+    {
+      "id": "body",
+      "parent": "base",
+      "sprite": "yugen-test-turret-body",
+      "width": 22,
+      "height": 22,
+      "drawOrder": 20
+    },
+    {
+      "id": "left",
+      "parent": "body",
+      "sprite": "yugen-test-turret-panel",
+      "width": 12,
+      "height": 6,
+      "x": 0,
+      "y": 9,
+      "pivotX": -5,
+      "drawOrder": 30
+    },
+    {
+      "id": "right",
+      "parent": "body",
+      "sprite": "yugen-test-turret-panel",
+      "width": 12,
+      "height": 6,
+      "x": 0,
+      "y": -9,
+      "pivotX": -5,
+      "drawOrder": 30,
+      "mirrorX": true
+    },
+    {
+      "id": "barrel",
+      "parent": "body",
+      "sprite": "yugen-test-turret-barrel",
+      "width": 20,
+      "height": 7,
+      "x": 5,
+      "y": 0,
+      "pivotX": -5,
+      "drawOrder": 10
+    },
+    {
+      "id": "rotor",
+      "parent": "body",
+      "sprite": "yugen-test-turret-rotor",
+      "width": 12,
+      "height": 12,
+      "x": -4,
+      "y": 0,
+      "drawOrder": 40
+    },
+    {
+      "id": "indicator",
+      "parent": "body",
+      "sprite": "yugen-test-turret-indicator",
+      "width": 6,
+      "height": 3,
+      "x": 6,
+      "y": 7,
+      "drawOrder": 50,
+      "properties": {
+        "tintR": 0.5,
+        "tintG": 1,
+        "tintB": 0.7
+      }
+    }
+  ]
+}
