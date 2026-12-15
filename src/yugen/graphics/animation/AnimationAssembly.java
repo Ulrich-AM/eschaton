@@ -11,7 +11,8 @@ import java.util.Map;
 
 public final class AnimationAssembly{
     public static final class Part{
-        public final String id, sprite;
+        public final String id, sprite, textureTarget;
+        private final float[] restValues;
         public final int parent, drawOrder;
         public final float x, y, pivotX, pivotY, rotation, scaleX, scaleY, opacity, width, height;
         public final boolean mirrorX;
@@ -19,6 +20,19 @@ public final class AnimationAssembly{
         public Part(String id, String sprite, int parent, int drawOrder,
                     float x, float y, float pivotX, float pivotY, float rotation,
                     float scaleX, float scaleY, float opacity, float width, float height, boolean mirrorX){
+            this(id,sprite,parent,drawOrder,x,y,pivotX,pivotY,rotation,scaleX,scaleY,opacity,width,height,mirrorX,null,null);
+        }
+
+        public Part(String id,String sprite,int parent,int drawOrder,float x,float y,float pivotX,float pivotY,float rotation,
+                    float scaleX,float scaleY,float opacity,float width,float height,boolean mirrorX,String textureTarget,float[] restValues){
+            this.textureTarget=textureTarget;
+            this.restValues=restValues==null?null:restValues.clone();
+            if(textureTarget!=null&&textureTarget.trim().isEmpty())throw new IllegalArgumentException(id+": empty texture target");
+            if(restValues!=null){
+                AnimationProperty[] properties=AnimationProperty.freeze();
+                if(restValues.length!=properties.length)throw new IllegalArgumentException(id+": invalid rest channels");
+                for(int i=6;i<properties.length;i++)properties[i].validate(restValues[i]);
+            }
             this.id = id;
             this.sprite = sprite;
             this.parent = parent;
@@ -46,6 +60,10 @@ public final class AnimationAssembly{
                 throw new IllegalArgumentException(id + ": invalid size scale or opacity");
             }
         }
+
+        public float rest(AnimationProperty property){
+            return restValues==null ? property.defaultValue : restValues[property.ordinal()];
+        }
     }
 
     public final String id;
@@ -60,6 +78,7 @@ public final class AnimationAssembly{
         if(source == null || source.length == 0 || source.length > 128){
             throw new IllegalArgumentException("assembly must have 1 to 128 parts");
         }
+        AnimationProperty.freeze();
         this.id = id;
         this.parts = source.clone();
 

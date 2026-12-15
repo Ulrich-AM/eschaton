@@ -97,6 +97,24 @@ public final class AnimationAssetLoader{
                 if(!type.equals("sprite")){
                     throw new IllegalArgumentException(name + ": unsupported part kind " + type);
                 }
+                float[] rest=null;
+                String textureTarget=null;
+                if(raw.has("properties")||raw.has("textureTarget")){
+                    if(root.getInt("schemaVersion")!=2)throw new IllegalArgumentException(name+": appearance fields require schemaVersion 2");
+                    AnimationProperty[] properties=AnimationProperty.freeze();
+                    rest=new float[properties.length];
+                    for(AnimationProperty p:properties)rest[p.ordinal()]=p.defaultValue;
+                    if(raw.has("properties")){
+                        JsonValue fields=raw.require("properties");
+                        if(!fields.isObject())throw new IllegalArgumentException(name+": properties must be an object");
+                        for(JsonValue value:fields){
+                            AnimationProperty p=AnimationProperty.parse(value.name);
+                            if(p.ordinal()<6||!value.isNumber())throw new IllegalArgumentException(name+": invalid extra rest property "+value.name);
+                            rest[p.ordinal()]=value.asFloat();
+                        }
+                    }
+                    textureTarget=raw.getString("textureTarget",null);
+                }
                 parsed[i] = new AnimationAssembly.Part(
                     name,
                     requiredString(raw, "sprite", name),
@@ -112,7 +130,7 @@ public final class AnimationAssetLoader{
                     raw.getFloat("opacity", 1f),
                     raw.require("width").asFloat(),
                     raw.require("height").asFloat(),
-                    raw.getBoolean("mirrorX", false)
+                    raw.getBoolean("mirrorX", false),textureTarget,rest
                 );
             }
             return new AnimationAssembly(id, parsed);

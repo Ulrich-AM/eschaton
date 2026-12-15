@@ -38,7 +38,7 @@ public final class AnimationLayer{
             if(progress!=null && initial==null) throw new IllegalArgumentException(id+": progress layer requires a clip");
             for(ProceduralMotion.Definition motion:motions){
                 if(motion.part>=assembly.size() || !allows(motion.part,motion.property)) throw new IllegalArgumentException(id+": masked or invalid procedural target");
-                if(blend==Blend.additive && motion.property.discrete()) throw new IllegalArgumentException(id+": discrete additive source");
+                if(blend==Blend.additive && motion.property.additive==AnimationProperty.Additive.none) throw new IllegalArgumentException(id+": discrete additive source");
             }
         }
 
@@ -92,7 +92,7 @@ public final class AnimationLayer{
         for(int i=0;i<clip.trackCount();i++){
             AnimationClip.Track track=clip.track(i);
             if(!definition.allows(track.part,track.property))continue;
-            if(definition.blend==Blend.additive && track.property.discrete())continue;
+            if(definition.blend==Blend.additive && track.property.additive==AnimationProperty.Additive.none)continue;
             int slot=track.part*AnimationPose.stride+track.property.ordinal();
             value[slot]=track.sample(player.frame());
             coverage[slot]=1f;
@@ -153,9 +153,9 @@ public final class AnimationLayer{
         if(definition.blend==Blend.override){
             result=property.discrete()?(w>=0.5f?v:old):old+(v-old)*w;
         }else{
-            if(property.discrete())return;
+            if(property.additive==AnimationProperty.Additive.none)return;
             float ref=rest[part*AnimationPose.stride+property.ordinal()];
-            if(property==AnimationProperty.scaleX || property==AnimationProperty.scaleY){
+            if(property.additive==AnimationProperty.Additive.ratio){
                 result=old*(1f+((offset?v:(ref==0f?v-1f:v/ref-1f)))*w);
             }else{
                 result=old+(offset?v:v-ref)*w;

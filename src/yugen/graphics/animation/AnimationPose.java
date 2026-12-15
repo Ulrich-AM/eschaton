@@ -10,7 +10,7 @@ public final class AnimationPose{
     public final AnimationAssembly assembly;
     private final float[] local;
     private final float[] a, b, c, d, tx, ty, alpha;
-    private static final AnimationProperty[] properties=AnimationProperty.values();
+    private static final AnimationProperty[] properties=AnimationProperty.freeze();
     static final int stride=properties.length;
 
     public AnimationPose(AnimationAssembly assembly){
@@ -38,7 +38,7 @@ public final class AnimationPose{
             local[n + 3] = p.scaleX;
             local[n + 4] = p.scaleY;
             local[n + 5] = p.opacity;
-            for(int j=6;j<stride;j++) local[n+j]=properties[j].defaultValue;
+            for(int j=6;j<stride;j++) local[n+j]=p.rest(properties[j]);
         }
     }
 
