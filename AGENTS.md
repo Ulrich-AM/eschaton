@@ -94,15 +94,15 @@ These are conceptual goals, not finalized APIs or implemented features.
 - favor simple visual-only parts with no independent game physics or collision; existing Mindustry building/unit mechanics remain authoritative
 - first validation milestone: an ordinary 2d block with a hinged, visibly thick 3d hatch driven by external configuration, with reliable projection, layering, flat shading, and silhouette outlines
 
-## planned timeline animation system
+## implemented 2d timeline animation system
 
-This is also a proposed subsystem, not an established file format or an implemented feature.
+Phase 1 and Phase 2 are implemented under `src/yugen/graphics/animation/`. The schema 1 and 2 asset formats, playback, hierarchy, sprite renderer, reversible clips, layered composition, transitions, gameplay bindings, procedural sources, events, state selection and controller persistence are established runtime APIs. Preserve these reusable classes even when no production block uses them yet. The temporary demonstration blocks are removed from production. Regression fixtures live in `tests/fixtures/animations/`, and production assets belong in `assets/animations/`. See `docs/animation-phase1.md` and `docs/animation-phase2.md` for the current contract. 3D component rendering and the standalone editor remain future work.
 
 - create a reusable animation runtime for turrets, factories, blocks, units, and 3d mechanical parts so complex timelines do not clutter Java gameplay classes
 - describe animation clips in external versioned JSON or another compact exported runtime format; reserve Java for registering parts, exposing gameplay state, triggering clips, and applying results
 - use a timeline of tracks and keyframes with readable timestamps or frame positions; document and consistently convert authoring frame rates into engine time units
 - support position, rotation, scale, opacity, visibility, material/texture-target blending, and other specifically registered animatable properties
-- support 2d sprites, sprite planes, primitives, and meshes through shared property-binding and part-identity conventions
+- support 2d sprites today; future sprite planes, primitives, and meshes should reuse property-binding and part-identity conventions
 - allow interpolation/easing, clip speed, reverse playback, holds, looping, and transitions between states where necessary
 - allow events at timeline positions for gameplay-linked sound, visual effects, firing cues, hatch locks, etc; distinguish one-shot triggers from repeatedly sampled visual properties
 - avoid making the timeline authoritative for critical gameplay outcomes such as ammunition consumption or damage; gameplay state should drive visual animations, not depend on rendering frames being executed
@@ -110,13 +110,13 @@ This is also a proposed subsystem, not an established file format or an implemen
 - specify behavior for interruption, blending, rapid state changes, missing parts, and unloaded/offscreen content before building sophisticated animation controllers
 - share immutable clip/keyframe definitions and keep runtime animation state per building or unit; prevent unnecessary per-frame allocations
 - plan a separate external timeline editor with scrubbing, keyframe editing, preview of 2d/3d assemblies, and export of validated animation data; keep the editor out of the shipped mod
-- prioritize an initial proof of concept: opening and closing a silo hatch on a short timeline, followed by multi-part turret or factory animation
+- the historical 2d hatch and multi-part turret proof of concept is complete for this development stage; validate new production integrations independently
 
 ### animation implementation and authoring notes
 
-- implement and validate the timeline playback runtime before building the full external editor; use the runtime format as the editor export contract
+- use the implemented and tested runtime format as the future editor export contract
 - organize animation clips as separate assets, grouped by content or reusable assembly; keep keyframe tracks and interpolation data out of Java gameplay classes
 - allow authoring in frames at a declared fps, but evaluate playback using elapsed game time rather than rendered frame count
 - external editor should support timeline scrubbing, keyframe curves, playback controls, and a preview viewport for actual sprite and mesh assemblies
-- first prove opening and closing a hinged hatch using external tracks, then test interrupted/reversed playback and multi-part animations
-- exact schema, editor language, and asset paths remain undecided; examples are illustrative rather than binding APIs
+- retain regression tests for hinged playback, interruptions, reversal and multi-part composition
+- schema versions 1 and 2 and the documented production asset paths are implemented; the future editor language and 3d asset format remain undecided
