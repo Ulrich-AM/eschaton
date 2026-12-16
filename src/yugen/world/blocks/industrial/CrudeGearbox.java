@@ -19,7 +19,7 @@ import yugen.systems.pressure.*;
 
 public class CrudeGearbox extends ChamberBlock{
     public double volume=10,capacity=30,safe=1.8,rupture=2,resistance=.1;
-    public double minPressure=.1,intake=12,efficiency=.8,coefficient=1500,referencePressure=.5;
+    public double minPressure=.1,intake=12,conversionEfficiency=.8,coefficient=1500,referencePressure=.5;
     public double referenceRPM=120,referenceTorque=40,minGear=.5,maxGear=2,maxTorque=100;
     public int gearSteps=100,defaultGear=33;
     public Port inlet=new Port(0,0,2,Direction.input),outlet=new Port(1,0,0,Direction.output);
@@ -29,7 +29,7 @@ public class CrudeGearbox extends ChamberBlock{
         config(Integer.class,(GearBuild b,Integer g)->{if(g>=0&&g<=gearSteps)b.gear=g;});
     }
     @Override public void init(){
-        new SteamEnergyModel(0,1,efficiency,coefficient,minPressure,intake,1);
+        new SteamEnergyModel(0,1,conversionEfficiency,coefficient,minPressure,intake,1);
         for(double v:new double[]{referencePressure,referenceRPM,referenceTorque,minGear,maxGear,maxTorque})
             if(!Double.isFinite(v)||v<=0)throw new IllegalArgumentException("gearing");
         if(maxGear<=minGear||gearSteps<=0||defaultGear<0||defaultGear>gearSteps)throw new IllegalArgumentException("gearing");
@@ -62,7 +62,7 @@ public class CrudeGearbox extends ChamberBlock{
         @Override public void onProximityUpdate(){super.onProximityUpdate();MechanicalManager.instance.changed(this);}
         @Override public void onRemoved(){MechanicalManager.instance.removed(this);super.onRemoved();}
         private SteamEnergyModel model(double h){
-            var c=chambers.get(0);return new SteamEnergyModel(c.quantity(),c.definition.law(fluid(YugenLiquids.steam)).slope(),efficiency,coefficient,minPressure,intake,h);
+            var c=chambers.get(0);return new SteamEnergyModel(c.quantity(),c.definition.law(fluid(YugenLiquids.steam)).slope(),conversionEfficiency,coefficient,minPressure,intake,h);
         }
         @Override public Capability mechanicalCapability(int channel,double h){
             var c=chambers.get(0);
