@@ -37,16 +37,20 @@ public class CrudeSteamGenerator extends ChamberBlock{
     @Override public void setBars(){
         super.setBars();chamberBars(0,"Water");chamberBars(1,"Steam");
         addBar("fuel",(GeneratorBuild b)->new Bar(()->"Fuel credit: "+number(b.credit),()->Color.orange,()->(float)(b.credit/batch)));
+        addBar("status",(GeneratorBuild b)->new Bar(()->b.actualRate>0?"Producing steam":!b.enabled?"Disabled":"Waiting for water, fuel or output",()->Color.gray,()->b.actualRate>0?1f:0f));
         addBar("production",(GeneratorBuild b)->new Bar(()->"Steam/s: "+number(b.actualRate),()->Color.sky,()->(float)(b.actualRate/rate)));
     }
     public class GeneratorBuild extends ChamberBuild{
         private double credit,actualRate;
         public double credit(){return credit;}
         public double actualRate(){return actualRate;}
-        @Override public boolean acceptItem(Building source,Item item){return item==Items.coal&&items.total()<itemCapacity;}
+        @Override public boolean acceptItem(Building source,Item item){return item==Items.coal&&items.total()<itemCapacity&&(source==null||source.team==team);}
         @Override public void handleItem(Building source,Item item){if(acceptItem(source,item))items.add(item,1);}
+        @Override public int acceptStack(Item item,int amount,Teamc source){
+            return item==Items.coal&&(source==null||source.team()==team)?Math.max(0,Math.min(amount,itemCapacity-items.total())):0;
+        }
         @Override public void handleStack(Item item,int amount,Teamc source){
-            if(item==Items.coal&&amount>0&&(source==null||source.team()==team))items.add(item,Math.min(amount,itemCapacity-items.total()));
+            if(item==Items.coal&&amount>0&&(source==null||source.team()==team))items.add(item,acceptStack(item,amount,source));
         }
         @Override public int productionOrder(){return 1;}
         @Override public void pressureProduction(double h,PressureManager.Ledger ledger){
