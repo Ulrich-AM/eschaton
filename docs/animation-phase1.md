@@ -4,7 +4,7 @@ Phase 2 extends this contract without requiring changes to the original schema 1
 
 ## Scope
 
-This branch implements only 2D sprite animation. It deliberately does **not** render 3D geometry, import meshes, support a visual editor, introduce blend layers or replace Mindustry's existing part system.
+Phase 1 originally implemented 2D sprite animation. It deliberately does **not** render 3D geometry, import meshes, support a visual editor, introduce blend layers or replace Mindustry's existing part system.
 
 Implemented under `src/yugen/graphics/animation/`:
 
@@ -17,9 +17,8 @@ Implemented under `src/yugen/graphics/animation/`:
 | `AnimationPlayer` | mutable per-instance timeline playback, reverse, seek, loop, stop, replay |
 | `ReversibleAnimation` | forwards/backwards pair with validation of interruption continuity |
 | `SpriteAnimationRenderer` | client-only textured 2D quad renderer that restores Arc drawing state |
-| `TestHatchBlock` | sandbox test building with native network configuration and persisted state |
 
-The test content is **Yugen Test Hatch**, in the Effect build category in Sandbox.
+**Historical demonstration:** Yugen Test Hatch was removed from production after Phase 2. Its original integration is available at [the pre-cleanup commit](https://github.com/Ulrich-AM/yugen-initial/tree/e13c767f042442e2d14ea8a7c157df67213bbc4f). The reusable runtime remains unchanged.
 
 ## Engine integration
 
@@ -34,13 +33,13 @@ Inspected against the project's v160 API and Java 17:
 - [Mods sprite loading](https://github.com/Anuken/Mindustry/blob/v160/core/src/mindustry/mod/Mods.java)
 - [Arc Fill textured quad](https://github.com/Anuken/Arc/blob/master/arc-core/src/arc/graphics/g2d/Fill.java)
 
-Vanilla `DrawPart` accepts preselected gameplay progress properties and draws pieces in the turret/unit pipeline. Yugen instead evaluates animation clips into a shared pose interface so it can also support ordinary buildings and future renderer adapters. The test integrates with `Block.init`, `Block.load`, `Building.updateTile`, `Building.draw`, native `config(Integer.class)`, and versioned building `write/read`.
+Vanilla `DrawPart` accepts preselected gameplay progress properties and draws pieces in the turret/unit pipeline. Yugen instead evaluates animation clips into a shared pose interface so it can also support ordinary buildings and future renderer adapters. The historical test integrated with `Block.init`, `Block.load`, `Building.updateTile`, `Building.draw`, native `config(Integer.class)`, and versioned building `write/read`.
 
 Mod JSON and textures are bundled from `assets/` at the root of the JAR. `Vars.mods.getMod("yugen").root.child("animations").child(filename)` resolves JSON in desktop archives, Android archives, and unpacked mod folders. **Do not read animation data with `Core.files.internal`**, which points at game assets, not the installed mod. Asset parsing and player updates use no graphics, making them safe on a headless server; texture regions are resolved only when the client atlas is available.
 
 ## Asset schema version 1
 
-Assemblies and clips are separate JSON files under `assets/animations/`:
+Production assemblies and clips belong under `assets/animations/`. The historical examples below now live in [`tests/fixtures/animations/`](../tests/fixtures/animations/) and are not packaged:
 
 - `test-hatch.assembly.json`
 - `test-hatch-open.clip.json`
@@ -76,9 +75,9 @@ Assets are loaded once per block definition. Clips and assembly definitions are 
 
 ## Interruption and save/load
 
-The test hatch has two separate authoring clips that are exact timeline reversals. The `ReversibleAnimation` controller checks 65 sample points for matching positions and scales. Switching from opening to closing at progress `p` starts the close clip at `1-p`, maintaining the same pose. Invalid reverse pairs are rejected rather than showing a jump.
+The historical test hatch fixtures have two separate authoring clips that are exact timeline reversals. The `ReversibleAnimation` controller checks 65 sample points for matching positions and scales. Switching from opening to closing at progress `p` starts the close clip at `1-p`, maintaining the same pose. Invalid reverse pairs are rejected rather than showing a jump.
 
-Opening and closing are native Mindustry configuration commands, with a Replay action. The desired open/closed state is gameplay-owned. Only that target, normalized openness, and active flag are serialized through the building's version 1 `write/read` methods. Animation progress resumes after save/load. The clip clock is cosmetic; no block functionality depends on rendering.
+In the historical block, opening and closing were native Mindustry configuration commands, with a Replay action. The desired open/closed state is gameplay-owned. Only that target, normalized openness, and active flag are serialized through the building's version 1 `write/read` methods. Animation progress resumes after save/load. The clip clock is cosmetic; no block functionality depends on rendering.
 
 Multiplayer: native configuration broadcasts the target. Client timelines may have minor cosmetic phase differences because animation clocks are not synchronized on every tick. Dedicated servers can load and update poses without textures. Deterministic visual phase synchronization is outside this phase.
 
@@ -92,7 +91,7 @@ With JDK 17 installed:
 
 Desktop test JAR: `build/libs/yugenDesktop.jar`. The `test` task includes automated JSON validation, interpolation, parenting, pivot, mirroring, looping, instance independence, interruption and restore checks. An Android combined JAR uses `./gradlew deploy` with Android SDK and d8 installed.
 
-Manual validation in Mindustry v8 is still needed:
+Historical manual validation checklist (for the old demo release or an equivalent future production integration, not the cleaned JAR):
 
 1. Import the JAR and confirm Yugen Test Hatch appears with a menu icon
 2. Place two test hatches and toggle one independently
@@ -111,7 +110,7 @@ Passing Java tests and JAR packaging **does not** establish that these in-game s
 ## Adding another animation
 
 1. Put one or more PNGs under `assets/sprites/blocks/`. Mindustry prefixes their atlas names with `yugen-`, unless a special prefix is already present.
-2. Copy the example assembly JSON, assign a unique stable assembly ID and distinct part IDs, and choose world-unit sprite dimensions and pivots.
+2. Copy the example assembly JSON from `tests/fixtures/animations/` into `assets/animations/`, replace historical sprite references, assign a unique stable assembly ID and distinct part IDs, and choose world-unit sprite dimensions and pivots.
 3. Copy the clip JSON and target its assembly and part IDs. Define fps, duration and ordered keyframes.
 4. For a simple block, load the assembly and clips once using a guarded loader called from both `Block.init` and `Block.load`, create a player per `Building`, call `advance(Time.delta)` in `updateTile`, and draw the stored pose with a shared sprite renderer.
 5. Do not put keyframes in Java and do not trigger gameplay actions based on animation frames. Use normal Mindustry building IO to serialize gameplay state.

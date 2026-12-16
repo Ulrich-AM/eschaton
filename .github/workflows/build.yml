@@ -17,20 +17,22 @@ jobs:
         run: |
           chmod +x ./gradlew
           ./gradlew --no-daemon test jar
-      - name: Verify packaged animation assets
-        run: |
-          jar tf build/libs/yugenDesktop.jar | grep -q 'animations/test-hatch.assembly.json'
-          jar tf build/libs/yugenDesktop.jar | grep -q 'animations/test-hatch-open.clip.json'
-          jar tf build/libs/yugenDesktop.jar | grep -q 'animations/test-hatch-close.clip.json'
-          jar tf build/libs/yugenDesktop.jar | grep -q 'sprites/blocks/test-hatch-base.png'
-          jar tf build/libs/yugenDesktop.jar | grep -q 'sprites/blocks/test-hatch-door.png'
-          jar tf build/libs/yugenDesktop.jar | grep -q 'animations/test-turret.controller.json'
-          jar tf build/libs/yugenDesktop.jar | grep -q 'animations/reference-fixtures.json'
-          jar tf build/libs/yugenDesktop.jar | grep -q 'sprites/blocks/test-turret-rotor.png'
+      - name: Verify production packaging
+        run: python3 scripts/verify-production-jar.py build/libs/yugenDesktop.jar
       - name: Mindustry server startup smoke
         run: |
           curl -fsSL --retry 3 https://github.com/Anuken/Mindustry/releases/download/v160.8/server-release.jar -o "$RUNNER_TEMP/server.jar"
           python3 scripts/animation-startup-smoke.py server "$RUNNER_TEMP/server.jar" build/libs/yugenDesktop.jar
+      - name: Verify future production asset packaging
+        run: |
+          trap 'rm -f assets/animations/ci-packaging-probe.json' EXIT
+          printf '{"schemaVersion":1,"type":"assembly","id":"ci-packaging-probe","parts":[]}\n' > assets/animations/ci-packaging-probe.json
+          ./gradlew --no-daemon jar
+          python3 scripts/verify-production-jar.py build/libs/yugenDesktop.jar
+          rm assets/animations/ci-packaging-probe.json
+          ./gradlew --no-daemon jar
+          python3 scripts/verify-production-jar.py build/libs/yugenDesktop.jar
+          if jar tf build/libs/yugenDesktop.jar | grep -q 'animations/ci-packaging-probe.json'; then exit 1; fi
       - uses: actions/upload-artifact@v4
         continue-on-error: true
         with:

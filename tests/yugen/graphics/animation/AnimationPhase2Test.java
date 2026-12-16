@@ -22,7 +22,7 @@ public class AnimationPhase2Test{
     static final float eps=0.0003f;
 
     private static String asset(String filename){
-        try{return Files.readString(Path.of("assets","animations",filename));}
+        try{return Files.readString(Path.of("tests", "fixtures", "animations",filename));}
         catch(IOException e){throw new RuntimeException(e);}
     }
 

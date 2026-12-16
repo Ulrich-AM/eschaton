@@ -1,0 +1,97 @@
+//--- STUFF ---
+//define configurable transmission content and native bars
+//(function init) construct immutable channel layouts
+//(class MechanicalBuild) bridge native lifecycle to shared registry
+
+package yugen.world.blocks.mechanical;
+
+import arc.graphics.Color;
+import arc.scene.ui.layout.Table;
+import arc.util.io.Reads;
+import arc.util.io.Writes;
+import mindustry.gen.Building;
+import mindustry.ui.Bar;
+import mindustry.world.Block;
+import java.util.List;
+import yugen.systems.mechanical.*;
+import yugen.systems.mechanical.MechanicalTopology.*;
+
+public class MechanicalBlock extends Block{
+    public enum Kind{shaft,splitter,junction,source,consumer}
+    public final Kind kind;
+    public double maxTorque=100,maxRPM=600,maxStress=100,stressCoefficient=1;
+    public int defaultRPM=120,defaultTorque=100,defaultPower=1000;
+    public int capabilityLimit=100000;
+    private List<Definition> channels;
+    public MechanicalBlock(String name,Kind kind){
+        super(name);this.kind=kind;
+        size=1;update=true;solid=true;rotate=kind!=Kind.junction;canPickup=false;updateInUnits=false;canOverdrive=false;
+        buildType=MechanicalBuild::new;
+        configurable=kind==Kind.source;saveConfig=configurable;
+        if(configurable)config(String.class,(MechanicalBuild b,String s)->b.apply(s));
+    }
+    private Port port(int face,Direction d){return new Port(0,0,face,d);}
+    private Definition definition(int i,Role role,int in,int out,Port... ports){
+        return new Definition(i,role,List.of(ports),in,out,maxTorque,maxRPM,maxStress,stressCoefficient);
+    }
+    @Override public void init(){
+        channels=switch(kind){
+            case shaft->List.of(definition(0,Role.transmission,1,1,port(2,Direction.input),port(0,Direction.output)));
+            case splitter->List.of(definition(0,Role.transmission,1,3,port(2,Direction.input),port(0,Direction.output),port(1,Direction.output),port(3,Direction.output)));
+            case junction->List.of(definition(0,Role.transmission,1,1,port(0,Direction.both),port(2,Direction.both)),
+                definition(1,Role.transmission,1,1,port(1,Direction.both),port(3,Direction.both)));
+            case source->List.of(definition(0,Role.source,0,1,port(0,Direction.output)));
+            case consumer->List.of(definition(0,Role.consumer,1,0,port(2,Direction.input)));
+        };super.init();
+    }
+    @Override public void setBars(){
+        super.setBars();
+        int count=kind==Kind.junction?2:1;
+        for(int i=0;i<count;i++){
+            final int ch=i;String label=count==1?"":i==0?"Horizontal ":"Vertical ";
+            addBar("mechanical-rpm-"+i,(MechanicalBuild b)->new Bar(()->label+"Preview RPM: "+(int)b.result(ch).rpm(),()->Color.sky,()->(float)Math.min(1,b.result(ch).rpm()/maxRPM)));
+            addBar("mechanical-torque-"+i,(MechanicalBuild b)->new Bar(()->label+"Torque: 0 (preview)",()->Color.gray,()->0f));
+            addBar("mechanical-status-"+i,(MechanicalBuild b)->new Bar(()->label+b.result(ch).status().name(),()->Color.gray,()->b.result(ch).status()==Status.preview?1f:0f));
+        }
+        if(kind==Kind.source){
+            addBar("cap-torque",(MechanicalBuild b)->new Bar(()->"Available torque limit: "+b.torque,()->Color.sky,()->(float)b.torque/capabilityLimit));
+            addBar("cap-power",(MechanicalBuild b)->new Bar(()->"Available power: "+b.power,()->Color.sky,()->(float)b.power/capabilityLimit));
+            addBar("cap-rpm",(MechanicalBuild b)->new Bar(()->"Target RPM: "+b.rpm,()->Color.sky,()->(float)b.rpm/capabilityLimit));
+        }
+    }
+    public class MechanicalBuild extends Building implements MechanicalProvider{
+        public int rpm=defaultRPM,torque=defaultTorque,power=defaultPower;
+        @Override public List<Definition> mechanicalChannels(){return channels;}
+        @Override public int mechanicalRotation(){return kind==Kind.junction?0:rotation;}
+        @Override public Capability mechanicalCapability(int channel){return new Capability(rpm,torque,power,enabled);}
+        public Result result(int channel){return MechanicalManager.instance.result(this,channel);}
+        @Override public void created(){super.created();MechanicalManager.instance.changed(this);}
+        @Override public void onProximityUpdate(){super.onProximityUpdate();MechanicalManager.instance.changed(this);}
+        @Override public void onRemoved(){MechanicalManager.instance.removed(this);super.onRemoved();}
+        private boolean valid(int v){return v>=0&&v<=capabilityLimit;}
+        private void apply(String value){
+            if(value==null||value.length()>40)return;
+            String[] parts=value.split(",",-1);if(parts.length!=3)return;
+            try{
+                int n=Integer.parseInt(parts[0]),t=Integer.parseInt(parts[1]),p=Integer.parseInt(parts[2]);
+                if(valid(n)&&valid(t)&&valid(p)){rpm=n;torque=t;power=p;}
+            }catch(NumberFormatException ignored){}
+        }
+        @Override public Object config(){return kind==Kind.source?rpm+","+torque+","+power:null;}
+        @Override public void buildConfiguration(Table table){
+            if(kind!=Kind.source)return;
+            table.table(t->{
+                t.add("Target RPM");var n=t.field(""+rpm,s->{}).width(100).get();t.row();
+                t.add("Torque limit");var q=t.field(""+torque,s->{}).width(100).get();t.row();
+                t.add("Available power");var p=t.field(""+power,s->{}).width(100).get();t.row();
+                t.button("Apply",()->configure(n.getText()+","+q.getText()+","+p.getText())).colspan(2);
+            });
+        }
+        @Override public byte version(){return 1;}
+        @Override public void write(Writes w){super.write(w);if(kind==Kind.source){w.i(rpm);w.i(torque);w.i(power);}}
+        @Override public void read(Reads r,byte revision){
+            super.read(r,revision);
+            if(kind==Kind.source&&revision>=1){int n=r.i(),t=r.i(),p=r.i();if(valid(n)&&valid(t)&&valid(p)){rpm=n;torque=t;power=p;}}
+        }
+    }
+}
