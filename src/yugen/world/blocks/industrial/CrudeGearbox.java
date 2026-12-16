@@ -46,12 +46,14 @@ public class CrudeGearbox extends ChamberBlock{
         addBar("torque",(GearBuild b)->new Bar(()->"Torque: "+number(b.result().torque()),()->Color.sky,()->(float)Math.min(1,b.result().torque()/maxTorque)));
         addBar("power",(GearBuild b)->new Bar(()->"Delivered power: "+number(b.result().power()),()->Color.sky,()->b.result().power()>0?1f:0f));
         addBar("available-power",(GearBuild b)->new Bar(()->"Available power: "+number(b.mechanicalCapability(0,1d/60).power()),()->Color.sky,()->1f));
+        addBar("status",(GearBuild b)->new Bar(()->b.result().status().name(),()->Color.gray,()->b.result().rpm()>0?1f:0f));
         addBar("steam-use",(GearBuild b)->new Bar(()->"Steam/s: "+number(b.actualRate),()->Color.sky,()->(float)Math.min(1,b.actualRate/intake)));
     }
     public class GearBuild extends ChamberBuild implements MechanicalProvider{
         public int gear=defaultGear;
         private double actualRate;
         public double actualRate(){return actualRate;}
+        @Override public void beginMechanicalStep(){actualRate=0;}
         public double target(){return referenceRPM/ratio(gear);}
         public Result result(){return MechanicalManager.instance.result(this,0);}
         @Override public List<Definition> mechanicalChannels(){return channels;}

@@ -74,8 +74,9 @@ public class CrudeCrankDrill extends Drill{
                 public boolean valid(){return ready()&&dominantItem==ore&&dominantItems==count&&items.total()==stored&&progress==previous;}
                 public void commit(){
                     progress=next;progressOre=ore.name;
-                    if(produced>0){items.add(ore,produced);produced(ore,produced);}
+                    if(produced>0)items.add(ore,produced);
                 }
+                public void afterCommit(){if(produced>0)produced(ore,produced);}
             };
         }
         @Override public byte version(){return 2;}

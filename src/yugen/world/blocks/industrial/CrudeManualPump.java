@@ -58,7 +58,7 @@ public class CrudeManualPump extends ChamberBlock{
             button.addListener(new InputListener(){
                 private int active=-1;
                 @Override public boolean touchDown(InputEvent e,float x,float y,int pointer,KeyCode key){
-                    if(active!=-1)return false;active=pointer;PumpInteraction.hold(PumpBuild.this);return true;
+                    if(active!=-1)return false;active=pointer;PumpInteraction.hold(PumpBuild.this,pointer);return true;
                 }
                 @Override public void touchUp(InputEvent e,float x,float y,int pointer,KeyCode key){
                     if(pointer==active){active=-1;PumpInteraction.release(PumpBuild.this);}

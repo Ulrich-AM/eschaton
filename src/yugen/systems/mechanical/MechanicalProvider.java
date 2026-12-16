@@ -8,8 +8,10 @@ public interface MechanicalProvider{
     interface Plan{
         boolean valid();
         void commit();
+        default void afterCommit(){}
     }
     Plan NONE=new Plan(){public boolean valid(){return true;}public void commit(){}};
+    default void beginMechanicalStep(){}
     default Plan planConsumer(int channel,Result result,double seconds){return NONE;}
     default Plan planSource(int channel,Capability snapshot,double work,double seconds){
         return work>=0&&Double.isFinite(work)&&work<=snapshot.power()*seconds+Math.ulp(snapshot.power()*seconds)*4?NONE:null;

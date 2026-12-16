@@ -23,6 +23,11 @@ public final class MechanicalManager{
     private final MechanicalTopology topology=new MechanicalTopology();
     private boolean installed,dirty=true;
     private long transaction;
+    private double workBudget,committedWork,productiveWork;
+    public double workBudget(){return workBudget;}
+    public double committedWork(){return committedWork;}
+    public double productiveWork(){return productiveWork;}
+    public double dissipatedWork(){return Math.max(0,committedWork-productiveWork);}
     private final Set<Building> removed=Collections.newSetFromMap(new IdentityHashMap<>());
     private long epoch,incarnation,rebuilds;
     private record Owner(Building building,long incarnation,int team,int rotation,List<Node> nodes){}
@@ -38,7 +43,7 @@ public final class MechanicalManager{
         Events.on(BuildTeamChangeEvent.class,e->changed(e.build));
 
     }
-    public void reset(){owners.clear();pending.clear();removed.clear();topology.rebuild(List.of());epoch++;dirty=true;rebuilds=0;}
+    public void reset(){owners.clear();pending.clear();removed.clear();topology.rebuild(List.of());epoch++;dirty=true;rebuilds=0;workBudget=committedWork=productiveWork=0;}
     private void invalidate(){
         //dirty publication is guarded separately from the current transaction predictions
         dirty=true;
@@ -60,6 +65,8 @@ public final class MechanicalManager{
         for(int i=0;i<steps;i++)step(seconds);
     }
     public void step(double seconds){
+        if(Vars.net.client()||!Double.isFinite(seconds)||seconds<=0)return;
+        workBudget=committedWork=productiveWork=0;
         for(Building b:removed){
             Owner o=owners.get(b.pos());
             if(o!=null&&o.building==b)owners.remove(b.pos());
@@ -80,6 +87,7 @@ public final class MechanicalManager{
             owners.put(b.pos(),new Owner(b,id,b.team.id,b.rotation,nodes));dirty=true;
         }
         pending.clear();
+        for(Owner o:owners.values())((MechanicalProvider)o.building).beginMechanicalStep();
         for(Owner o:owners.values())for(Node n:o.nodes){
             MechanicalProvider provider=(MechanicalProvider)o.building;
             n.capability=n.definition.role()==Role.source?provider.mechanicalCapability(n.definition.index(),seconds):new Capability(0,0,0,false);
@@ -92,6 +100,7 @@ public final class MechanicalManager{
         }
         long id=++transaction;
         var failures=MechanicalSolver.solve(topology,seconds,id);
+        for(Component c:topology.components())if(c.status()==Status.preview&&c.forward().size()>1)workBudget+=c.forward().get(0).capability.power()*seconds;
         //resolve physical failure identities before native callbacks can change the registry
         List<Building> deaths=new ArrayList<>();
         for(var key:failures){Owner o=owners.get(arc.math.geom.Point2.pack(key.x(),key.y()));if(o!=null&&o.incarnation==key.incarnation()&&live(o.building))deaths.add(o.building);}
@@ -116,7 +125,19 @@ public final class MechanicalManager{
                 if(plan==null||!plan.valid()){valid=false;break;}plans.add(plan);
             }
             if(valid)for(Plan plan:plans)if(!plan.valid()){valid=false;break;}
-            if(valid)for(Plan plan:plans)plan.commit();else MechanicalSolver.cancel(c,id);
+            if(!valid){MechanicalSolver.cancel(c,id);continue;}
+            double work=root.result().work();
+            //source commits first and validated internal consumer changes follow without neighbor callbacks
+            try{
+                plans.get(0).commit();committedWork+=work;
+                for(int i=1;i<plans.size();i++){
+                    plans.get(i).commit();
+                    if(c.forward().get(i).result().productive())productiveWork+=c.forward().get(i).result().work();
+                }
+            }catch(RuntimeException e){
+                arc.util.Log.err("ESCHATON industrial commitment failed",e);MechanicalSolver.cancel(c,id);continue;
+            }
+            for(Plan plan:plans)try{plan.afterCommit();}catch(RuntimeException e){arc.util.Log.err("ESCHATON post commitment notification failed",e);}
         }
     }
     public Result result(Building b,int channel){

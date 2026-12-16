@@ -7,6 +7,7 @@
 package yugen.systems.industrial;
 
 import arc.Events;
+import arc.Core;
 import mindustry.Vars;
 import mindustry.entities.Units;
 import mindustry.game.EventType.*;
@@ -23,6 +24,7 @@ public final class PumpInteraction{
     private static boolean installed;
     private static PumpBuild held;
     private static long localSequence,requestId,token,lastSend;
+    private static int pointer=-1;
     private PumpInteraction(){}
     public static void install(){
         if(installed)return;installed=true;
@@ -33,7 +35,7 @@ public final class PumpInteraction{
         Events.run(Trigger.update,()->{
             if(!playing()){leases.clear();held=null;token=0;return;}
             if(held!=null){
-                if(Vars.headless||Vars.control.input.config.getSelected()!=held||!valid(Vars.player,held)){release(held);return;}
+                if(Vars.headless||Vars.control.input.config.getSelected()!=held||pointer>=0&&!Core.input.isTouched(pointer)||!valid(Vars.player,held)){release(held);return;}
                 long now=System.nanoTime();
                 if(now-lastSend>=150000000L){lastSend=now;send(token==0?"s,"+held.pos()+","+requestId:"r,"+held.pos()+","+token+","+(++localSequence));}
             }
@@ -52,9 +54,9 @@ public final class PumpInteraction{
     private static void send(String data){
         if(Vars.net.client())Call.serverPacketReliable(request,data);else receive(Vars.player,data);
     }
-    public static void hold(PumpBuild b){
+    public static void hold(PumpBuild b,int touchPointer){
         if(held!=null)release(held);
-        held=b;token=0;localSequence=0;requestId++;lastSend=System.nanoTime();
+        held=b;pointer=touchPointer;token=0;localSequence=0;requestId++;lastSend=System.nanoTime();
         send("s,"+b.pos()+","+requestId);
     }
     public static void release(PumpBuild b){
@@ -72,26 +74,33 @@ public final class PumpInteraction{
             }
         }catch(NumberFormatException ignored){}
     }
+    private static boolean permitted(Player p,PumpBuild b){
+        return !Vars.net.client()&&valid(p,b)&&(!Vars.net.server()||(Units.canInteract(p,b)&&Vars.netServer.admins.allowAction(p,ActionType.configure,b.tile,action->action.config="eschaton-pump")));
+    }
+    public static long begin(Player p,PumpBuild b){return permitted(p,b)?leases.offer(p,b,b.timeout()):0;}
+    public static boolean renew(Player p,PumpBuild b,long challenge,long sequence){
+        return permitted(p,b)&&leases.renew(p,b,challenge,sequence,b.timeout());
+    }
+    public static void end(Player p,long challenge){leases.release(p,challenge);}
     private static void receive(Player player,String data){
         if(Vars.net.client()||player==null||data==null||data.length()>100)return;
         try{
             String[] a=data.split(",",-1);
-            if(a.length==2&&a[0].equals("x")){leases.release(player,Long.parseLong(a[1]));return;}
+            if(a.length==2&&a[0].equals("x")){end(player,Long.parseLong(a[1]));return;}
             if(a.length<3||!playing())return;
             long now=System.nanoTime();Long previous=packetTimes.get(player);
             if(previous!=null&&now-previous<40000000L&&!a[0].equals("r"))return;
             int pos=Integer.parseInt(a[1]);if(!(Vars.world.build(pos) instanceof PumpBuild b)||!valid(player,b))return;
-            if(Vars.net.server()&&(!Units.canInteract(player,b)||!Vars.netServer.admins.allowAction(player,ActionType.configure,b.tile,action->action.config="eschaton-pump")))return;
             if(a[0].equals("s")&&a.length==3){
                 packetTimes.put(player,now);
-                long challenge=leases.offer(player,b,b.timeout());
+                long challenge=begin(player,b);if(challenge==0)return;
                 String answer=pos+","+Long.parseLong(a[2])+","+challenge;
                 if(player==Vars.player&&!Vars.headless)challenge(answer);
                 else if(player.con!=null)Call.clientPacketReliable(player.con,reply,answer);
             }else if(a[0].equals("r")&&a.length==4){
                 if(previous!=null&&now-previous<40000000L&&player!=Vars.player)return;
                 packetTimes.put(player,now);
-                leases.renew(player,b,Long.parseLong(a[2]),Long.parseLong(a[3]),b.timeout());
+                renew(player,b,Long.parseLong(a[2]),Long.parseLong(a[3]));
             }
         }catch(NumberFormatException ignored){}
     }

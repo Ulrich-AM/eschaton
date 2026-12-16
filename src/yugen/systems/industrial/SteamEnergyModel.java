@@ -8,7 +8,10 @@ public record SteamEnergyModel(double quantity,double slope,double efficiency,do
             throw new IllegalArgumentException("steam energy range");
     }
     public double maximum(){
-        return Math.max(0,Math.min(quantity,Math.min(intake*seconds,quantity-minimumPressure/slope)));
+        double limit=Math.max(0,Math.min(quantity,Math.min(intake*seconds,quantity-minimumPressure/slope)));
+        double next=quantity-limit;
+        if(quantity-next>limit||slope*next<minimumPressure&&limit>0)next=Math.nextUp(next);
+        return Math.max(0,quantity-next);
     }
     public double work(double x){
         if(!Double.isFinite(x)||x<0||x>quantity)throw new IllegalArgumentException("extraction");
@@ -26,8 +29,9 @@ public record SteamEnergyModel(double quantity,double slope,double efficiency,do
         double next=quantity-x;
         //round the debit upward by one storage ulp if needed to fund the work
         if(work(quantity-next)<requested)next=Math.nextDown(next);
+        if(quantity-next>maximum())next=quantity-maximum();
         double actual=quantity-next;
-        if(actual<=0||actual>maximum()||next<0||slope*next<minimumPressure||work(actual)<requested)
+        if(actual<=0||actual>maximum()||next<0||slope*next<minimumPressure||work(actual)<requested||work(actual)-requested>Math.max(requested*1e-8,Math.ulp(requested)*8))
             throw new IllegalArgumentException("unrepresentable work");
         return actual;
     }
