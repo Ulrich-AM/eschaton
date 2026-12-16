@@ -114,7 +114,16 @@ public final class PressureManager{
         reconcile();rupture();if(dirty)reconcile();
         for(Owner o:owners.values())if(live(o.building()))((PressureProvider)o.building()).pressureProduction(seconds,ledger);
         rupture();if(dirty)reconcile();
-        network.step(seconds,16,this::valid,this::rupture);
-        limited=network.limited();ledger.roundoff+=network.roundoff();
+        double remaining=seconds;
+        limited=false;
+        //retain elapsed time when a rupture changes the graph between passive steps
+        for(int budget=16;budget>0&&remaining>0;budget--){
+            if(dirty)reconcile();
+            double h=network.stableStep(remaining,budget);
+            boolean success=network.step(h,1,this::valid,this::rupture);
+            limited|=network.limited();ledger.roundoff+=network.roundoff();
+            if(!success)break;
+            remaining=Math.max(0,remaining-h);
+        }
     }
 }

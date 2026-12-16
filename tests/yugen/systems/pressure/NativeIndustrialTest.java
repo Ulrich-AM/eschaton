@@ -57,7 +57,7 @@ public class NativeIndustrialTest{
         Vars.world.beginMapLoad();Vars.world.resize(32,32).fill();Vars.world.endMapLoad();
         Vars.state.set(GameState.State.playing);Vars.state.rules.damageExplosions=false;
         var source=(MechanicalBuild)place(2,5,YugenBlocks.mechanicalTestSource);
-        source.rpm=800;place(3,5,YugenBlocks.crudeDriveshaft);place(4,5,YugenBlocks.mechanicalTestConsumer);
+        source.rpm=800;source.torque=1000;source.power=100000;place(3,5,YugenBlocks.crudeDriveshaft);place(4,5,YugenBlocks.mechanicalTestConsumer);
         place(10,15,YugenBlocks.mechanicalTestSource);place(11,15,YugenBlocks.crudeDriveshaft);
         for(int x=12;x<=14;x++)for(int y=14;y<=16;y++)Vars.world.tile(x,y).setOverlay(Blocks.oreCopper);
         var drill=(CrankBuild)place(13,15,YugenBlocks.crudeCrankDrill);drill.onProximityUpdate();

@@ -67,6 +67,11 @@ public final class PressureNetwork{
         for(int i=0;i<n;i++)lambda=Math.max(lambda,out[i]*nodes.get(i).chamber().definition.maxSlope());
         if(!Double.isFinite(lambda))throw new IllegalArgumentException("pressure stiffness overflow");
     }
+    public double stableStep(double remaining,int budget){
+        if(!Double.isFinite(remaining)||remaining<=0||budget<1)throw new IllegalArgumentException("step budget");
+        int count=(int)Math.max(1,Math.min(budget,Math.ceil(remaining*lambda/.5)));
+        return remaining/count;
+    }
     public boolean step(double seconds,int maxSteps,java.util.function.BooleanSupplier live,Runnable afterTransfer){
         if(!Double.isFinite(seconds)||seconds<=0||maxSteps<1||maxSteps>16)throw new IllegalArgumentException("pressure step");
         int count=(int)Math.max(1,Math.min(maxSteps,Math.ceil(seconds*lambda/.5)));

@@ -30,6 +30,7 @@ public final class YugenBlocks{
     private static Block pressure(String name,PressureBlock.Kind kind,boolean test){
         PressureBlock b=new PressureBlock(name,kind);
         b.health=100;b.alwaysUnlocked=true;
+        if(kind==PressureBlock.Kind.source){b.capacity=80;b.safePressure=4;b.rupturePressure=5;}
         b.requirements(Category.liquid,test?BuildVisibility.sandboxOnly:BuildVisibility.shown,test?ItemStack.with():ItemStack.with(Items.copper,1));
         return b;
     }
