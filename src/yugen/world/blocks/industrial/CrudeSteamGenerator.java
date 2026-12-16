@@ -48,6 +48,7 @@ public class CrudeSteamGenerator extends ChamberBlock{
         @Override public void handleStack(Item item,int amount,Teamc source){
             if(item==Items.coal&&amount>0&&(source==null||source.team()==team))items.add(item,Math.min(amount,itemCapacity-items.total()));
         }
+        @Override public int productionOrder(){return 1;}
         @Override public void pressureProduction(double h,PressureManager.Ledger ledger){
             actualRate=0;if(!authoritative()||h<=0)return;
             var w=chambers.get(0);var s=chambers.get(1);var steam=fluid(YugenLiquids.steam);
@@ -55,17 +56,22 @@ public class CrudeSteamGenerator extends ChamberBlock{
             double head=Math.max(0,Math.min(capacity,s.definition.law(steam).quantity(safe))-s.quantity());
             var recipe=SteamRecipe.plan(credit,coal,batch,waterRatio,rate*h,w.quantity(),head);
             if(recipe.steam()<=0)return;
-            var add=ChamberChange.plan(s,steam,s.quantity()+recipe.steam());
-            var take=ChamberChange.plan(w,w.fluid(),w.quantity()-recipe.water());
+            var add=ChamberChange.injection(s,steam,recipe.steam(),safe);
+            double intendedWater=add.difference()*waterRatio;
+            if(intendedWater<=0||intendedWater>w.quantity())return;
+            double nextWater=w.quantity()-intendedWater;
+            if(w.quantity()-nextWater<intendedWater)nextWater=Math.nextDown(nextWater);
+            if(nextWater<0)return;
+            var take=ChamberChange.plan(w,w.fluid(),nextWater);
             double x=add.difference(),water=-take.difference();
             //reject unrepresentable production rather than inventing resources
-            if(x<=0||water<=0||x>recipe.steam()+Math.ulp(s.quantity())*2||
+            if(x<=0||water<=0||water<intendedWater||x>recipe.steam()||
                 Math.abs(x*waterRatio-water)>Math.ulp(w.quantity())*4+Math.ulp(x*waterRatio)*4)return;
             double next=credit+recipe.coal()*batch-x;
-            if(next<0||next>batch||!take.valid()||!add.valid()||items.get(Items.coal)!=coal)return;
+            if(next<0||next>batch||next==credit&&recipe.coal()==0||!take.valid()||!add.valid()||items.get(Items.coal)!=coal)return;
             var waterFluid=w.fluid();
             take.commit();add.commit();items.remove(Items.coal,recipe.coal());credit=next;
-            ledger.drain(waterFluid,water);ledger.inject(steam,x);actualRate=x/h;
+            ledger.drain(waterFluid,water,PressureManager.Reason.recipeWater);ledger.inject(steam,x,PressureManager.Reason.recipeSteam);actualRate=x/h;
         }
         @Override public void write(Writes out){super.write(out);out.d(credit);}
         @Override public void read(Reads in,byte revision){

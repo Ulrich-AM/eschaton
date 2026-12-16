@@ -67,14 +67,13 @@ public class CrudeManualPump extends ChamberBlock{
         }
         @Override public void onConfigureClosed(){PumpInteraction.release(this);super.onConfigureClosed();}
         @Override public void onRemoved(){PumpInteraction.removed(this);super.onRemoved();}
+        @Override public int productionOrder(){return 0;}
         @Override public void pressureProduction(double h,PressureManager.Ledger ledger){
             actualRate=0;
             if(!authoritative()||!PumpInteraction.active(this)||h<=0)return;
             var c=chambers.get(0);var water=fluid(Liquids.water);
-            double limit=Math.min(capacity,c.definition.law(water).quantity(safe));
-            double q=Math.max(c.quantity(),Math.min(limit,c.quantity()+rate*floorMultiplier(tile)*h));
-            var change=ChamberChange.plan(c,water,q);
-            if(change.valid()&&change.difference()>0){change.commit();ledger.inject(water,change.difference());actualRate=change.difference()/h;}
+            var change=ChamberChange.injection(c,water,rate*floorMultiplier(tile)*h,safe);
+            if(change.valid()&&change.difference()>0){change.commit();ledger.inject(water,change.difference(),PressureManager.Reason.manualWater);actualRate=change.difference()/h;}
         }
     }
 }

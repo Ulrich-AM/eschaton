@@ -80,7 +80,7 @@ public class CrudeGearbox extends ChamberBlock{
                 return new Plan(){
                     public boolean valid(){return gear==setting&&authoritative()&&change.valid();}
                     public void commit(){
-                        var f=c.fluid();change.commit();PressureManager.instance.ledger().drain(f,-change.difference());
+                        var f=c.fluid();change.commit();PressureManager.instance.ledger().drain(f,-change.difference(),PressureManager.Reason.gearboxSteam);
                         actualRate=-change.difference()/h;
                     }
                 };
