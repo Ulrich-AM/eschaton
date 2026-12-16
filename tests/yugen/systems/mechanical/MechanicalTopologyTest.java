@@ -22,7 +22,7 @@ public class MechanicalTopologyTest{
         Node n=node(x,y,rot,1,def(0,Role.source,0,1,p(0,Direction.output)));
         n.capability=new Capability(rpm,100,1000,true);return n;
     }
-    private Node shaft(int x,int y,int rot){return node(x,y,rot,1,def(0,Role.transmission,1,1,p(2,Direction.input),p(0,Direction.output)));}
+    private Node shaft(int x,int y,int rot){return node(x,y,rot,1,def(0,Role.transmission,1,1,p(2,Direction.input),p(1,Direction.input),p(3,Direction.input),p(0,Direction.output)));}
     private Node split(int x,int y,int rot){return node(x,y,rot,1,def(0,Role.transmission,1,3,p(2,Direction.input),p(0,Direction.output),p(1,Direction.output),p(3,Direction.output)));}
     private Node axis(int x,int y,int i){return node(x,y,0,1,def(i,Role.transmission,1,1,p(i,Direction.both),p(i+2,Direction.both)));}
     private Node consumer(int x,int y,int rot){return node(x,y,rot,1,def(0,Role.consumer,1,0,p(2,Direction.input)));}
@@ -33,6 +33,18 @@ public class MechanicalTopologyTest{
             Node s=source(0,0,r,120),a=shaft(dx[r],dy[r],r),b=shaft(2*dx[r],2*dy[r],r);
             graph(b,a,s);assertSame(s,a.parent());assertSame(a,b.parent());assertEquals(120,b.result().rpm());assertEquals(0,b.result().torque());assertFalse(b.result().productive());
             Node reversed=shaft(dx[r],dy[r],(r+2)%4);graph(s,reversed);assertEquals(Status.disconnected,s.result().status());assertEquals(Status.unpowered,reversed.result().status());
+        }
+    }
+    @Test void cornersAndSecondUpstream(){
+        for(int r=0;r<4;r++){
+            int[] dx={1,0,-1,0},dy={0,1,0,-1};
+            for(int side:new int[]{1,3}){
+                int face=(r+side)%4;
+                Node s=source(dx[face],dy[face],(face+2)%4,120),a=shaft(0,0,r),b=consumer(dx[r],dy[r],r);
+                graph(b,a,s);assertSame(s,a.parent());assertSame(a,b.parent());
+                Node second=source(-dx[r],-dy[r],r,120);
+                graph(second,b,a,s);assertEquals(Status.multipleSources,a.result().status());
+            }
         }
     }
     @Test void sourceCapabilitiesDoNotRebuild(){

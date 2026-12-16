@@ -60,7 +60,7 @@ public final class MechanicalSolver{
                 if(rpm>0&&n.definition.role()==Role.transmission){
                     stress+=n.definition.stressCoefficient()*(n.torqueWeight*tau/n.definition.maxTorque()+n.rpmWeight*rpm/n.definition.maxRPM());
                     boolean overload=tau>n.definition.maxTorque()+Math.ulp(n.definition.maxTorque())*4||
-                        rpm>n.definition.maxRPM()+Math.ulp(n.definition.maxRPM())*4||stress>=n.definition.maxStress();
+                        rpm>n.definition.maxRPM()+Math.ulp(n.definition.maxRPM())*4||stress>=n.definition.maxStress()-Math.ulp(n.definition.maxStress())*8;
                     n.failed=n.parent()!=null&&n.parent().failed;
                     if(overload&&!n.failed){failures.add(owner(n));n.failed=true;}
                 }
