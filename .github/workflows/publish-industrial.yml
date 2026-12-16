@@ -2,6 +2,9 @@ name: Publish ESCHATON industrial development build
 on:
   push:
     branches: [release/industrial-production-phase4-5]
+concurrency:
+  group: industrial-release
+  cancel-in-progress: false
 permissions:
   contents: write
 jobs:
@@ -33,7 +36,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create v0.4.0-alpha.1-industrial build/libs/yugenDesktop.jar --repo "$GITHUB_REPOSITORY" --target f663698a4dd531ebb4aabd26d8ac2b5b4abe71f1 --title "ESCHATON v0.4.0-alpha.1 | Industrial production" --notes "Combined Phase 4+5 development build. Pump, steam generator, steam fluid and adjustable gearbox. Preserves animation and temporary mechanical/pressure test blocks. No new artwork or final balance. Native headless tests and desktop/server startup required before publishing. Android build is checked separately; interactive desktop/mobile and multiplayer verification remain outstanding." --prerelease
+          if gh release view v0.4.0-alpha.1-industrial --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload v0.4.0-alpha.1-industrial build/libs/yugenDesktop.jar --clobber
+          else
+            gh release create v0.4.0-alpha.1-industrial build/libs/yugenDesktop.jar --repo "$GITHUB_REPOSITORY" --target f663698a4dd531ebb4aabd26d8ac2b5b4abe71f1 --title "ESCHATON v0.4.0-alpha.1 | Industrial production" --notes "Combined Phase 4+5 development build. Pump, steam generator, steam fluid and adjustable gearbox. Preserves animation and temporary mechanical/pressure test blocks. No new artwork or final balance. Native headless tests and desktop/server startup required before publishing. Android build is checked separately; interactive desktop/mobile and multiplayer verification remain outstanding." --prerelease
+          fi
       - name: Android dex diagnostics and combined packaging
         env:
           GH_TOKEN: ${{ github.token }}
