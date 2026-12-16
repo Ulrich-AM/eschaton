@@ -27,3 +27,5 @@ Place pressure source east-facing, several pipes, sink east-facing. Configure wa
 ## Verification boundaries
 
 Pure Java tests validate numerical laws, topology, transfer, deterministic identity, conservation, capacity, stiffness, invalidation and rupture predicate. They do not prove native destruction callback behavior or actual world serialization. Dedicated-server startup and packaging are separate checks. No Phase 4 implementation is authorized.
+
+The native integration fixture follows Mindustry v160 ApplicationTests setup, using the headless application, real tile placement and native destruction. DrillProgress is independently tested for half-speed production, full inventory, stopping, overspeed and bounded output.

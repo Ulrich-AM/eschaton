@@ -46,7 +46,7 @@ public final class PressureChamber{
     public double pressure(){return fluid==null?0:definition.law(fluid).pressure(quantity);}
     public boolean ruptured(){return pressure()>=definition.rupture();}
     public void restore(Fluid f,double q){
-        if(!Double.isFinite(q)||q<0||q>definition.capacity()||q>0&&!definition.allowed().contains(f))
+        if(!Double.isFinite(q)||q<0||q>definition.capacity()||q>0&&(f==null||!definition.allowed().contains(f)))
             throw new IllegalArgumentException("invalid chamber contents");
         fluid=q==0?null:f;quantity=q;version++;
     }
