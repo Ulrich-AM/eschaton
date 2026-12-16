@@ -20,6 +20,7 @@ import mindustry.gen.Building;
 import mindustry.type.Liquid;
 import mindustry.ui.Bar;
 import mindustry.world.Block;
+import mindustry.world.blocks.ItemSelection;
 import java.util.*;
 import yugen.systems.pressure.*;
 import yugen.systems.pressure.PressureChamber.*;
@@ -29,7 +30,7 @@ import yugen.systems.mechanical.MechanicalTopology.Direction;
 public class PressureBlock extends Block{
     public enum Kind{pipe,source,sink}
     public final Kind kind;
-    public double volume=10,capacity=30,safePressure=1,rupturePressure=2,resistance=1,gasK=1,liquidK=.5,stiffness=8;
+    public double volume=10,capacity=30,safePressure=1,rupturePressure=2,resistance=1,gasK=0,liquidK=0,stiffness=0;
     public double outletResistance=1;
     public int defaultRate=10,defaultTarget=50,maximumRate=10000;
     private Definition chamberDefinition;
@@ -70,6 +71,7 @@ public class PressureBlock extends Block{
         private final List<PressureChamber> chambers=List.of(chamber);
         private String selected=Liquids.water.name;
         private int rate=defaultRate,target=defaultTarget;
+        private Liquid selectedLiquid(){return Vars.content.liquids().find(l->l.name.equals(selected));}
         @Override public List<PressureChamber> pressureChambers(){return chambers;}
         @Override public double outletConductance(int chamberIndex){return kind==Kind.pipe&&chamberIndex==0?1/outletResistance:0;}
         @Override public int pressureRotation(){return rotation;}
@@ -104,10 +106,18 @@ public class PressureBlock extends Block{
         @Override public Object config(){return kind==Kind.pipe?null:selected+","+rate+","+target;}
         @Override public void buildConfiguration(Table table){
             if(kind==Kind.pipe)return;
-            table.add("Fluid internal name");var f=table.field(selected,s->{}).width(150).get();table.row();
-            table.add("Rate / second");var r=table.field(""+rate,s->{}).width(100).get();table.row();
-            table.add("Target pressure x100");var t=table.field(""+target,s->{}).width(100).get();table.row();
-            table.button("Apply",()->configure(f.getText()+","+r.getText()+","+t.getText())).colspan(2);
+            if(kind==Kind.source){
+                ItemSelection.buildTable(PressureBlock.this,table,Vars.content.liquids(),this::selectedLiquid,l->{
+                    if(l!=null)configure(l.name+","+rate+","+PressureProperties.defaultTarget(chamberDefinition.fluid(l.name),safePressure));
+                },false);
+                table.row();table.label(()->selectedLiquid()==null?selected:selectedLiquid().localizedName);table.row();
+                table.label(()->"Target pressure: "+format(target/100d));table.row();
+                var pressure=table.slider(0,(int)Math.round(safePressure*100),1,target,v->configure(selected+","+rate+","+Math.round(v))).width(170).get();
+                pressure.update(()->{if(!pressure.isDragging())pressure.setValue(target,false);});
+                table.row();
+            }
+            table.add("Rate / second");var r=table.field(""+rate,v->{}).width(100).get();table.row();
+            table.button("Apply rate",()->configure(selected+","+r.getText()+","+target)).colspan(2);
         }
         @Override public byte version(){return 1;}
         @Override public void write(Writes out){

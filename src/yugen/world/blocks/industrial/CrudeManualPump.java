@@ -23,7 +23,7 @@ public class CrudeManualPump extends ChamberBlock{
     public double volume=10,capacity=30,safe=1.8,rupture=2,resistance=.1,rate=6,interactionRange=6,leaseTimeout=.5;
     public Port outlet=new Port(1,0,0,Direction.output);
     public CrudeManualPump(String name){
-        super(name);size=3;floating=true;placeableLiquid=true;configurable=true;buildType=PumpBuild::new;
+        super(name);size=3;floating=true;placeableLiquid=true;configurable=false;buildType=PumpBuild::new;
     }
     @Override public void init(){
         if(!Double.isFinite(rate)||rate<0||!Double.isFinite(interactionRange)||interactionRange<=0||!Double.isFinite(leaseTimeout)||leaseTimeout<=0)
@@ -51,19 +51,9 @@ public class CrudeManualPump extends ChamberBlock{
         public double range(){return interactionRange;}
         public double timeout(){return leaseTimeout;}
         public double actualRate(){return actualRate;}
-        @Override public void buildConfiguration(Table table){
-            var button=table.button("Hold to pump",()->{}).size(170,60).get();
-            button.addListener(new InputListener(){
-                private int active=-1;
-                @Override public boolean touchDown(InputEvent e,float x,float y,int pointer,KeyCode key){
-                    if(active!=-1)return false;active=pointer;PumpInteraction.hold(PumpBuild.this,pointer);return true;
-                }
-                @Override public void touchUp(InputEvent e,float x,float y,int pointer,KeyCode key){
-                    if(pointer==active){active=-1;PumpInteraction.release(PumpBuild.this);}
-                }
-            });
+        @Override public arc.Graphics.Cursor getCursor(){
+            return PumpInteraction.valid(mindustry.Vars.player,this)?arc.Graphics.Cursor.SystemCursor.hand:arc.Graphics.Cursor.SystemCursor.arrow;
         }
-        @Override public void onConfigureClosed(){PumpInteraction.release(this);super.onConfigureClosed();}
         @Override public void onRemoved(){PumpInteraction.removed(this);super.onRemoved();}
         @Override public int productionOrder(){return 0;}
         @Override public void pressureProduction(double h,PressureManager.Ledger ledger){

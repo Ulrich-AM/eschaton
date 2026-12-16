@@ -12,9 +12,12 @@ import yugen.world.blocks.mechanical.CrudeCrankDrill;
 import yugen.world.blocks.mechanical.MechanicalBlock.Kind;
 
 public final class YugenBlocks{
-    public static Block crudeDriveshaft,crudeSplitter,crudeJunction,mechanicalTestSource,mechanicalTestConsumer,crudeCrankDrill,crudePipe,pressureTestSource,pressureTestSink,crudeSteamGenerator,crudeManualPump,crudeGearbox;
+    public static Block crudeDriveshaft,crudeSplitter,crudeJunction,mechanicalTestSource,mechanicalTestConsumer,crudeCrankDrill,crudePipe,pressureTestSource,pressureTestSink,crudeSteamGenerator,crudeManualPump,crudeGearbox,crudeConveyor;
     private YugenBlocks(){}
     public static void load(){
+        crudeConveyor=new CrudeConveyor("crude-conveyor"){{
+            health=50;alwaysUnlocked=true;requirements(Category.distribution,ItemStack.with(Items.copper,1));
+        }};
         crudeManualPump=new CrudeManualPump("crude-manual-pump"){{
             health=300;alwaysUnlocked=true;requirements(Category.liquid,ItemStack.with(Items.copper,10));
         }};

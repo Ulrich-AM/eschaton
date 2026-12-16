@@ -25,7 +25,9 @@ public final class PressureChamber{
             Set<String> names=new HashSet<>();Map<Fluid,PressureLaw> cached=new HashMap<>();double slope=0;
             for(Fluid f:allowed){
                 if(!names.add(f.name()))throw new IllegalArgumentException("duplicate fluid");
-                PressureLaw law=new PressureLaw(volume,f.gas()?gasK:liquidK,f.gas()?1:stiffness);
+                PressureProperties defaults=PressureProperties.of(f);
+                double k=f.gas()?gasK:liquidK;
+                PressureLaw law=new PressureLaw(volume,k==0?defaults.coefficient():k,f.gas()?1:stiffness==0?defaults.stiffness():stiffness);
                 cached.put(f,law);slope=Math.max(slope,law.slope());
                 double p=law.pressure(capacity);
                 if(!Double.isFinite(p)||p<=rupture)throw new IllegalArgumentException("unreachable rupture");
