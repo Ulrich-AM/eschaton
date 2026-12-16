@@ -55,6 +55,7 @@ public final class MechanicalSolver{
             Status status=!cap.available()?Status.inactive:rpm==0?Status.stalled:rpm<cap.targetRPM()?Status.loadLimited:Status.operating;
             for(Node n:c.forward()){
                 double requested=n.a+n.b*rpm,tau=rpm>0?requested:0,power=C*rpm*tau;
+                if(!Double.isFinite(n.torqueWeight)||!Double.isFinite(n.rpmWeight)||n.torqueWeight<0||n.rpmWeight<0){cancel(c,epoch);break;}
                 double stress=n.parent()==null?0:n.parent().result().stress();
                 if(rpm>0&&n.definition.role()==Role.transmission){
                     stress+=n.definition.stressCoefficient()*(n.torqueWeight*tau/n.definition.maxTorque()+n.rpmWeight*rpm/n.definition.maxRPM());

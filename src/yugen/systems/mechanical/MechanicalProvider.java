@@ -17,6 +17,7 @@ public interface MechanicalProvider{
     default double torqueStressWeight(){return .7;}
     default double rpmStressWeight(){return .3;}
     default int mechanicalRotation(){return 0;}
+    default Capability mechanicalCapability(int channel,double seconds){return mechanicalCapability(channel);}
     default Capability mechanicalCapability(int channel){return new Capability(0,0,0,false);}
     default Demand mechanicalDemand(int channel){return new Demand(false,0,0,0,0);}
 }
