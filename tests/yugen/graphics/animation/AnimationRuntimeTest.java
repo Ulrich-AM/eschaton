@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 public class AnimationRuntimeTest{
     private String asset(String name) throws Exception{
-        return Files.readString(Path.of("assets", "animations", name));
+        return Files.readString(Path.of("tests", "fixtures", "animations", name));
     }
 
     private AnimationAssembly assembly() throws Exception{
