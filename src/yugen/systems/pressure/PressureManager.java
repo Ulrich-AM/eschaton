@@ -1,0 +1,129 @@
+//--- STUFF ---
+//register world scoped chamber owners and queue topology changes
+//(function step) reconcile topology and perform authoritative fluid transactions
+//account external inputs outputs and discarded chamber contents
+
+package yugen.systems.pressure;
+
+import arc.Events;
+import mindustry.Vars;
+import mindustry.game.EventType.*;
+import mindustry.gen.Building;
+import java.util.*;
+import yugen.systems.mechanical.MechanicalTopology.Key;
+import yugen.systems.pressure.PressureChamber.Fluid;
+
+public final class PressureManager{
+    public static final PressureManager instance=new PressureManager();
+    public static final class Ledger{
+        private final Map<Fluid,Double> injected=new HashMap<>(),drained=new HashMap<>(),discarded=new HashMap<>();
+        private double roundoff;
+        public void inject(Fluid f,double amount){record(injected,f,amount);}
+        public void drain(Fluid f,double amount){record(drained,f,amount);}
+        private void discard(Fluid f,double amount){record(discarded,f,amount);}
+        private void record(Map<Fluid,Double> map,Fluid f,double amount){
+            if(amount>0&&f!=null)map.merge(f,amount,Double::sum);
+        }
+        public Map<Fluid,Double> injected(){return Map.copyOf(injected);}
+        public Map<Fluid,Double> drained(){return Map.copyOf(drained);}
+        public Map<Fluid,Double> discarded(){return Map.copyOf(discarded);}
+        public double roundoff(){return roundoff;}
+    }
+    private record Owner(Building building,long incarnation,int team,int rotation,List<PressureNetwork.Node> nodes){}
+    private final Map<Integer,Owner> owners=new TreeMap<>();
+    private final Set<Building> pending=Collections.newSetFromMap(new IdentityHashMap<>());
+    private final Set<Building> removed=Collections.newSetFromMap(new IdentityHashMap<>());
+    private final PressureNetwork network=new PressureNetwork();
+    private Ledger ledger=new Ledger();
+    private long epoch,incarnation,rebuilds;
+    private boolean installed,dirty=true,limited;
+    public void install(){
+        if(installed)return;installed=true;
+        Events.on(WorldLoadBeginEvent.class,e->reset());
+        Events.on(ResetEvent.class,e->reset());
+        Events.on(WorldLoadEvent.class,e->{
+            reset();
+            for(var tile:Vars.world.tiles)if(tile.build instanceof PressureProvider&&tile.build.tile==tile)changed(tile.build);
+        });
+        Events.on(BuildRotateEvent.class,e->changed(e.build));
+        Events.on(BuildTeamChangeEvent.class,e->changed(e.build));
+    }
+    public void reset(){
+        owners.clear();pending.clear();removed.clear();network.rebuild(List.of());
+        ledger=new Ledger();epoch++;rebuilds=0;dirty=true;limited=false;
+    }
+    public Ledger ledger(){return ledger;}
+    public long rebuildCount(){return rebuilds;}
+    public boolean limited(){return limited;}
+    public boolean pending(){return dirty;}
+    public void changed(Building b){
+        if(!(b instanceof PressureProvider))return;
+        Owner o=b.tile==null?null:owners.get(b.pos());
+        if(o==null||o.building()!=b||o.team()!=b.team.id||o.rotation()!=b.rotation){pending.add(b);dirty=true;}
+    }
+    public void removed(Building b){
+        if(!Vars.net.client()&&b instanceof PressureProvider provider){
+            for(PressureChamber c:provider.pressureChambers()){
+                ledger.discard(c.fluid(),c.quantity());c.drain(c.quantity());
+            }
+        }
+        pending.remove(b);removed.add(b);dirty=true;
+    }
+    private boolean live(Building b){return b.tile!=null&&b.isValid()&&Vars.world.build(b.pos())==b&&!removed.contains(b);}
+    private void reconcile(){
+        for(Building b:removed){
+            Owner o=owners.get(b.pos());if(o!=null&&o.building()==b)owners.remove(b.pos());
+        }
+        removed.clear();
+        for(var it=owners.values().iterator();it.hasNext();){
+            Owner o=it.next();Building b=o.building();
+            if(!live(b)){
+                for(var n:o.nodes()){var c=n.chamber();ledger.discard(c.fluid(),c.quantity());c.drain(c.quantity());}
+                it.remove();dirty=true;
+            }else if(o.team()!=b.team.id||o.rotation()!=b.rotation){pending.add(b);dirty=true;}
+        }
+        for(Building b:pending){
+            if(!live(b))continue;
+            PressureProvider p=(PressureProvider)b;List<PressureNetwork.Node> nodes=new ArrayList<>();
+            long id=++incarnation;
+            for(PressureChamber c:p.pressureChambers()){
+                nodes.add(new PressureNetwork.Node(new Key(epoch,b.tileX(),b.tileY(),c.definition.index()),id,b.block.size,p.pressureRotation(),b.team.id,c));
+            }
+            owners.put(b.pos(),new Owner(b,id,b.team.id,b.rotation,List.copyOf(nodes)));dirty=true;
+        }
+        pending.clear();
+        if(dirty){
+            List<PressureNetwork.Node> all=new ArrayList<>();for(Owner o:owners.values())all.addAll(o.nodes());
+            network.rebuild(all);dirty=false;rebuilds++;
+        }
+    }
+    private boolean valid(){
+        if(dirty)return false;
+        for(Owner o:owners.values())if(!live(o.building())||o.team()!=o.building().team.id||o.rotation()!=o.building().rotation)return false;
+        return true;
+    }
+    private void rupture(){
+        List<Building> failures=new ArrayList<>();
+        for(Owner o:owners.values())if(live(o.building())&&o.nodes().stream().anyMatch(n->n.chamber().ruptured()))failures.add(o.building());
+        for(Building b:failures)if(live(b)){
+            removed(b);b.kill();
+        }
+    }
+    public void step(double seconds){
+        if(Vars.net.client()||!Double.isFinite(seconds)||seconds<=0)return;
+        reconcile();rupture();if(dirty)reconcile();
+        for(Owner o:owners.values())if(live(o.building()))((PressureProvider)o.building()).pressureProduction(seconds,ledger);
+        rupture();if(dirty)reconcile();
+        double remaining=seconds;
+        limited=false;
+        //retain elapsed time when a rupture changes the graph between passive steps
+        for(int budget=16;budget>0&&remaining>0;budget--){
+            if(dirty)reconcile();
+            double h=network.stableStep(remaining,budget);
+            boolean success=network.step(h,1,this::valid,this::rupture);
+            limited|=network.limited();ledger.roundoff+=network.roundoff();
+            if(!success)break;
+            remaining=Math.max(0,remaining-h);
+        }
+    }
+}
