@@ -45,8 +45,6 @@ public class CrudeManualPump extends ChamberBlock{
     @Override public boolean canPlaceOn(Tile tile,Team team,int rotation){return super.canPlaceOn(tile,team,rotation)&&floorMultiplier(tile)>0;}
     @Override public void setBars(){
         super.setBars();chamberBars(0,"Water");
-        addBar("extraction",(PumpBuild b)->new Bar(()->"Water/s: "+number(b.actualRate),()->Color.sky,()->b.actualRate>0?1f:0f));
-        addBar("operator",(PumpBuild b)->new Bar(()->PumpInteraction.active(b)?"Manual operation":"Hold to pump",()->Color.gray,()->PumpInteraction.active(b)?1f:0f));
     }
     public class PumpBuild extends ChamberBuild{
         private double actualRate;

@@ -6,6 +6,11 @@
 package yugen.world.blocks.mechanical;
 
 import arc.graphics.Color;
+import yugen.graphics.IndustrialVisuals;
+import arc.graphics.g2d.TextureRegion;
+import arc.util.Eachable;
+import mindustry.entities.units.BuildPlan;
+
 import arc.scene.ui.layout.Table;
 import arc.util.io.Reads;
 import arc.util.io.Writes;
@@ -46,16 +51,19 @@ public class MechanicalBlock extends Block{
             case consumer->List.of(definition(0,Role.consumer,1,0,port(2,Direction.input)));
         };MechanicalTopology.validateDefinitions(size,channels);super.init();
     }
+    @Override public void load(){super.load();IndustrialVisuals.load(this);}
+    @Override public void loadIcon(){super.loadIcon();IndustrialVisuals.icon(this);}
+    @Override public TextureRegion[] icons(){return IndustrialVisuals.icons(this,kind!=Kind.junction);}
+    @Override public void drawPlanRegion(BuildPlan plan,Eachable<BuildPlan> list){
+        IndustrialVisuals.draw(this,plan.drawx(),plan.drawy(),plan.rotation,kind!=Kind.junction);
+        drawPlanConfig(plan,list);
+    }
     @Override public void setBars(){
         super.setBars();
-        int count=kind==Kind.junction?2:1;
-        for(int i=0;i<count;i++){
-            final int ch=i;String label=count==1?"":i==0?"Horizontal ":"Vertical ";
-            addBar("mechanical-rpm-"+i,(MechanicalBuild b)->new Bar(()->label+"RPM: "+(int)b.result(ch).rpm(),()->Color.sky,()->(float)Math.min(1,b.result(ch).rpm()/maxRPM)));
-            addBar("mechanical-torque-"+i,(MechanicalBuild b)->new Bar(()->label+"Torque: "+String.format(java.util.Locale.ROOT,"%.2f",b.result(ch).torque()),()->Color.sky,()->(float)Math.min(1,b.result(ch).torque()/maxTorque)));
-            addBar("mechanical-stress-"+i,(MechanicalBuild b)->new Bar(()->label+"Stress: "+String.format(java.util.Locale.ROOT,"%.2f",b.result(ch).stress()),()->Color.orange,()->(float)Math.min(1,b.result(ch).stress()/maxStress)));
-            addBar("mechanical-status-"+i,(MechanicalBuild b)->new Bar(()->label+b.result(ch).status().name(),()->Color.gray,()->b.result(ch).rpm()>0?1f:0f));
-        }
+        if(kind==Kind.junction)return;
+        addBar("mechanical-torque",(MechanicalBuild b)->new Bar(()->"Torque: "+IndustrialVisuals.number(b.result(0).torque()),()->Color.sky,()->(float)Math.min(1,b.result(0).torque()/maxTorque)));
+        addBar("mechanical-rpm",(MechanicalBuild b)->new Bar(()->"RPM: "+IndustrialVisuals.number(b.result(0).rpm()),()->Color.sky,()->(float)Math.min(1,b.result(0).rpm()/maxRPM)));
+        addBar("mechanical-stress",(MechanicalBuild b)->new Bar(()->"Stress: "+IndustrialVisuals.number(b.result(0).stress()),()->Color.orange,()->(float)Math.min(1,b.result(0).stress()/maxStress)));
         if(kind==Kind.source||kind==Kind.consumer){
             addBar("requested",(MechanicalBuild b)->new Bar(()->"Requested torque: "+b.result(0).requestedTorque(),()->Color.sky,()->0f));
             addBar("delivered",(MechanicalBuild b)->new Bar(()->"Delivered power: "+b.result(0).power(),()->Color.sky,()->0f));
@@ -67,6 +75,7 @@ public class MechanicalBlock extends Block{
         }
     }
     public class MechanicalBuild extends Building implements MechanicalProvider{
+        @Override public void draw(){IndustrialVisuals.draw(this,kind!=Kind.junction);}
         public int rpm=defaultRPM,torque=defaultTorque,power=defaultPower;
         public int base=defaultBase,rated=defaultRated,ratedRPM=defaultRatedRPM,minRPM=defaultMinRPM,minTorque=defaultMinTorque;
         @Override public double torqueStressWeight(){return torqueWeight;}

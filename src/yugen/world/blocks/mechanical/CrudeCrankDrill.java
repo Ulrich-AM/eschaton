@@ -7,6 +7,10 @@
 package yugen.world.blocks.mechanical;
 
 import arc.graphics.Color;
+import yugen.graphics.IndustrialVisuals;
+import arc.util.Eachable;
+import mindustry.entities.units.BuildPlan;
+
 import arc.graphics.g2d.Draw;
 import arc.graphics.g2d.TextureRegion;
 import arc.util.io.Reads;
@@ -23,7 +27,7 @@ public class CrudeCrankDrill extends Drill{
     private List<Definition> channels;
     public CrudeCrankDrill(String name){
         super(name);size=3;rotate=true;hasLiquids=false;canOverdrive=false;canPickup=false;updateInUnits=false;
-        drawMineItem=false;drawRim=false;generateIcons=false;buildType=CrankBuild::new;
+        drawMineItem=false;drawRim=false;generateIcons=true;buildType=CrankBuild::new;
     }
     @Override public void init(){
         if(!Double.isFinite(ratedRPM)||ratedRPM<=0||ratedTorque<baseTorque)throw new IllegalArgumentException("drill demand");
@@ -31,12 +35,17 @@ public class CrudeCrankDrill extends Drill{
         channels=List.of(new Definition(0,Role.consumer,List.of(new Port(-1,0,2,Direction.input)),1,0,100,600,100,0));
         MechanicalTopology.validateDefinitions(size,channels);super.init();
     }
-    @Override public TextureRegion[] icons(){return new TextureRegion[]{region};}
+    @Override public void load(){super.load();IndustrialVisuals.load(this);}
+    @Override public void loadIcon(){super.loadIcon();IndustrialVisuals.icon(this);}
+    @Override public TextureRegion[] icons(){return IndustrialVisuals.icons(this,true);}
+    @Override public void drawPlanRegion(BuildPlan plan,Eachable<BuildPlan> list){
+        IndustrialVisuals.draw(this,plan.drawx(),plan.drawy(),plan.rotation,true);
+        drawPlanConfig(plan,list);
+    }
     @Override public void setBars(){
         super.setBars();
-        addBar("mechanical-rpm",(CrankBuild b)->new Bar(()->"RPM: "+b.result().rpm(),()->Color.sky,()->(float)Math.min(1,b.result().rpm()/ratedRPM)));
-        addBar("mechanical-torque",(CrankBuild b)->new Bar(()->"Torque: "+b.result().torque(),()->Color.sky,()->(float)Math.min(1,b.result().torque()/ratedTorque)));
-        addBar("mechanical-status",(CrankBuild b)->new Bar(()->b.ready()?b.result().status().name():"Idle / output full",()->Color.gray,()->b.result().productive()?1f:0f));
+        addBar("mechanical-rpm",(CrankBuild b)->new Bar(()->"RPM: "+IndustrialVisuals.number(b.result().rpm()),()->Color.sky,()->(float)Math.min(1,b.result().rpm()/ratedRPM)));
+        addBar("mechanical-torque",(CrankBuild b)->new Bar(()->"Torque: "+IndustrialVisuals.number(b.result().torque()),()->Color.sky,()->(float)Math.min(1,b.result().torque()/ratedTorque)));
     }
     public class CrankBuild extends DrillBuild implements MechanicalProvider{
         private String progressOre="";
@@ -61,7 +70,7 @@ public class CrudeCrankDrill extends Drill{
             lastDrillSpeed=dominantItem==null?0:warmup*dominantItems/getDrillTime(dominantItem);
         }
         @Override public boolean shouldAmbientSound(){return result().productive();}
-        @Override public void draw(){Draw.rect(region,x,y);}
+        @Override public void draw(){IndustrialVisuals.draw(this,true);}
         @Override public Plan planConsumer(int channel,Result result,double seconds){
             if(!ready()||!result.productive())return null;
             Item ore=dominantItem;int count=dominantItems,stored=items.total();float previous=progress;

@@ -6,6 +6,11 @@
 package yugen.world.blocks.fluid;
 
 import arc.graphics.Color;
+import yugen.graphics.IndustrialVisuals;
+import arc.graphics.g2d.TextureRegion;
+import arc.util.Eachable;
+import mindustry.entities.units.BuildPlan;
+
 import arc.scene.ui.layout.Table;
 import arc.util.io.Reads;
 import arc.util.io.Writes;
@@ -31,7 +36,7 @@ public class PressureBlock extends Block{
     public PressureBlock(String name,Kind kind){
         super(name);this.kind=kind;
         size=1;solid=true;update=true;rotate=true;conveyorPlacement=kind==Kind.pipe;hasLiquids=false;outputsLiquid=false;
-        canPickup=false;updateInUnits=false;canOverdrive=false;generateIcons=false;
+        canPickup=false;updateInUnits=false;canOverdrive=false;generateIcons=true;
         configurable=kind!=Kind.pipe;saveConfig=configurable;
         buildType=PressureBuild::new;
         if(configurable)config(String.class,(PressureBuild b,String s)->b.apply(s));
@@ -46,14 +51,21 @@ public class PressureBlock extends Block{
         chamberDefinition=new Definition(0,volume,capacity,safePressure,rupturePressure,resistance,gasK,liquidK,stiffness,fluids,ports);
         super.init();
     }
+    @Override public void load(){super.load();IndustrialVisuals.load(this);}
+    @Override public void loadIcon(){super.loadIcon();IndustrialVisuals.icon(this);}
+    @Override public TextureRegion[] icons(){return IndustrialVisuals.icons(this,true);}
+    @Override public void drawPlanRegion(BuildPlan plan,Eachable<BuildPlan> list){
+        IndustrialVisuals.draw(this,plan.drawx(),plan.drawy(),plan.rotation,true);
+        drawPlanConfig(plan,list);
+    }
     @Override public void setBars(){
         super.setBars();
         addBar("pressure",(PressureBuild b)->new Bar(()->"Pressure: "+format(b.chamber.pressure()),()->b.chamber.pressure()>=safePressure?Color.orange:Color.sky,()->(float)Math.min(1,b.chamber.pressure()/rupturePressure)));
-        addBar("quantity",(PressureBuild b)->new Bar(()->(b.chamber.fluid()==null?"Empty":b.chamber.fluid().name())+": "+format(b.chamber.quantity()),()->Color.sky,()->(float)(b.chamber.quantity()/capacity)));
-        addBar("pressure-status",(PressureBuild b)->new Bar(()->Vars.net.client()?"Awaiting pressure sync":PressureManager.instance.pending()?"Topology pending":PressureManager.instance.limited()?"Flow limited":"Pressure active",()->Color.gray,()->1f));
+        addBar("quantity",(PressureBuild b)->new Bar(()->IndustrialVisuals.name(b.chamber.fluid())+": "+format(b.chamber.quantity()),()->Color.sky,()->(float)(b.chamber.quantity()/capacity)));
     }
-    private static String format(double v){return String.format(Locale.ROOT,"%.3f",v);}
+    private static String format(double v){return IndustrialVisuals.number(v);}
     public class PressureBuild extends Building implements PressureProvider{
+        @Override public void draw(){IndustrialVisuals.draw(this,true);}
         public final PressureChamber chamber=new PressureChamber(chamberDefinition);
         private final List<PressureChamber> chambers=List.of(chamber);
         private String selected=Liquids.water.name;

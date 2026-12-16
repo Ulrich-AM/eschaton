@@ -36,8 +36,7 @@ public class CrudeSteamGenerator extends ChamberBlock{
     }
     @Override public void setBars(){
         super.setBars();chamberBars(0,"Water");chamberBars(1,"Steam");
-        addBar("fuel",(GeneratorBuild b)->new Bar(()->"Fuel credit: "+number(b.credit),()->Color.orange,()->(float)(b.credit/batch)));
-        addBar("status",(GeneratorBuild b)->new Bar(()->b.actualRate>0?"Producing steam":!b.enabled?"Disabled":"Waiting for water, fuel or output",()->Color.gray,()->b.actualRate>0?1f:0f));
+        addBar("fuel",(GeneratorBuild b)->new Bar(()->"Fuel: "+number(b.credit/batch)+" coal",()->Color.orange,()->(float)(b.credit/batch)));
         addBar("production",(GeneratorBuild b)->new Bar(()->"Steam/s: "+number(b.actualRate),()->Color.sky,()->(float)(b.actualRate/rate)));
     }
     public class GeneratorBuild extends ChamberBuild{
