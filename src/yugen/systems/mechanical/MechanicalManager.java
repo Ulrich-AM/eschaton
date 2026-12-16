@@ -2,7 +2,8 @@
 //register world lifecycle and authoritative update hooks
 //queue owner changes and invalidate stale results
 //(function update) reconcile owners and rebuild dirty topology
-//(function result) expose read only preview state
+//(function step) preserve independent transaction plans across destruction callbacks
+//(function result) expose read only solved state
 
 package yugen.systems.mechanical;
 
@@ -39,7 +40,7 @@ public final class MechanicalManager{
     }
     public void reset(){owners.clear();pending.clear();removed.clear();topology.rebuild(List.of());epoch++;dirty=true;rebuilds=0;}
     private void invalidate(){
-        if(!dirty)for(Owner o:owners.values())for(Node n:o.nodes)n.invalidate();
+        //dirty publication is guarded separately from the current transaction predictions
         dirty=true;
     }
     public void changed(Building b){
@@ -81,7 +82,7 @@ public final class MechanicalManager{
         pending.clear();
         for(Owner o:owners.values())for(Node n:o.nodes){
             MechanicalProvider provider=(MechanicalProvider)o.building;
-            n.capability=n.definition.role()==Role.source?provider.mechanicalCapability(n.definition.index()):new Capability(0,0,0,false);
+            n.capability=n.definition.role()==Role.source?provider.mechanicalCapability(n.definition.index(),seconds):new Capability(0,0,0,false);
             n.demand=n.definition.role()==Role.consumer?provider.mechanicalDemand(n.definition.index()):new Demand(false,0,0,0,0);
             n.torqueWeight=provider.torqueStressWeight();n.rpmWeight=provider.rpmStressWeight();
         }
@@ -95,14 +96,21 @@ public final class MechanicalManager{
         List<Building> deaths=new ArrayList<>();
         for(var key:failures){Owner o=owners.get(arc.math.geom.Point2.pack(key.x(),key.y()));if(o!=null&&o.incarnation==key.incarnation()&&live(o.building))deaths.add(o.building);}
         for(Building b:deaths)if(live(b))b.kill();
+        //unexpected changes can introduce new connections so conservatively cancel this step
+        if(!pending.isEmpty()||removed.stream().anyMatch(b->!deaths.contains(b))){
+            for(Component c:topology.components())MechanicalSolver.cancel(c,id);
+            return;
+        }
         for(Component c:topology.components()){
             Node root=c.forward().get(0);
             if(!root.result().valid()||root.result().rpm()<=0)continue;
             List<Plan> plans=new ArrayList<>();boolean valid=true;
             for(Node n:c.forward()){
                 Owner o=owners.get(arc.math.geom.Point2.pack(n.key.x(),n.key.y()));
-                if(o==null||o.incarnation!=n.incarnation||!live(o.building)||o.team!=o.building.team.id||o.rotation!=o.building.rotation){valid=false;break;}
+                if(o==null||o.incarnation!=n.incarnation||removed.contains(o.building)||!live(o.building)||o.team!=o.building.team.id||o.rotation!=o.building.rotation){valid=false;break;}
                 MechanicalProvider p=(MechanicalProvider)o.building;
+                if(n==root&&!n.capability.equals(p.mechanicalCapability(n.definition.index(),seconds))||
+                    n.definition.role()==Role.consumer&&!n.demand.equals(p.mechanicalDemand(n.definition.index()))){valid=false;break;}
                 Plan plan=n==root?p.planSource(n.definition.index(),n.capability,n.result().work(),seconds):
                     n.result().productive()?p.planConsumer(n.definition.index(),n.result(),seconds):MechanicalProvider.NONE;
                 if(plan==null||!plan.valid()){valid=false;break;}plans.add(plan);
