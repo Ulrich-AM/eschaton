@@ -121,11 +121,14 @@ val jarAndroid = tasks.register("jarAndroid"){
         }
 
         //dex and desugar files - this requires d8 in your PATH
+        val log = layout.buildDirectory.file("d8.log").get().asFile
         val exitCode = ProcessBuilder(command)
             .directory(layout.buildDirectory.dir("libs").get().asFile)
-            .inheritIO()
+            .redirectErrorStream(true)
+            .redirectOutput(log)
             .start()
             .waitFor()
+        logger.lifecycle(log.readText())
 
         if(exitCode != 0) throw GradleException("d8 failed with exit code $exitCode")
     }
