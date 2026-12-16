@@ -85,7 +85,7 @@ public final class PressureManager{
         for(var it=owners.values().iterator();it.hasNext();){
             Owner o=it.next();Building b=o.building();
             if(!live(b)){
-                for(var n:o.nodes()){var c=n.chamber();ledger.discard(c.fluid(),c.quantity());c.drain(c.quantity());}
+                for(var n:o.nodes()){var c=n.chamber();ledger.discard(c.fluid(),c.quantity(),Reason.removal);c.drain(c.quantity());}
                 it.remove();dirty=true;
             }else if(o.team()!=b.team.id||o.rotation()!=b.rotation){pending.add(b);dirty=true;}
         }
