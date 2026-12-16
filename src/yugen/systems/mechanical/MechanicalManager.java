@@ -36,7 +36,7 @@ public final class MechanicalManager{
         });
         Events.on(BuildRotateEvent.class,e->changed(e.build));
         Events.on(BuildTeamChangeEvent.class,e->changed(e.build));
-        Events.run(Trigger.afterGameUpdate,this::update);
+
     }
     public void reset(){owners.clear();pending.clear();removed.clear();topology.rebuild(List.of());epoch++;dirty=true;rebuilds=0;}
     private void invalidate(){
@@ -59,7 +59,7 @@ public final class MechanicalManager{
         double seconds=Time.delta/60d/steps;
         for(int i=0;i<steps;i++)step(seconds);
     }
-    private void step(double seconds){
+    public void step(double seconds){
         for(Building b:removed){
             Owner o=owners.get(b.pos());
             if(o!=null&&o.building==b)owners.remove(b.pos());
