@@ -1,10 +1,10 @@
 package yugen.content;
 
-//register content here and keep behavior in dedicated classes
-public final class YugenLiquids{
-    private YugenLiquids(){}
+import arc.graphics.Color;
+import mindustry.type.Liquid;
 
-    public static void load(){
-        //add content when ready
-    }
+public final class YugenLiquids{
+    public static Liquid steam;
+    private YugenLiquids(){}
+    public static void load(){steam=new Liquid("steam",Color.valueOf("d5dde5")){{gas=true;}};}
 }

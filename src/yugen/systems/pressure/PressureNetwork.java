@@ -34,8 +34,10 @@ public final class PressureNetwork{
         var sorted=new ArrayList<>(input);sorted.sort(Comparator.comparing(Node::key));
         Map<Contact,Endpoint> contacts=new HashMap<>();
         Set<Key> keys=new HashSet<>();
+        Set<PressureChamber> owned=Collections.newSetFromMap(new IdentityHashMap<>());
         for(int i=0;i<sorted.size();i++){
             Node n=sorted.get(i);
+            if(!owned.add(n.chamber()))throw new IllegalArgumentException("duplicate chamber ownership");
             if(!keys.add(n.key()))throw new IllegalArgumentException("duplicate chamber key");
             for(Port port:n.chamber().definition.ports()){
                 Contact c=MechanicalTopology.contact(n.key().x(),n.key().y(),n.size(),n.rotation(),port);

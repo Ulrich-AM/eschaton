@@ -22,6 +22,9 @@ if mechanical.exists():
 pressure = root / "src/yugen/systems/pressure"
 required.update("yugen/systems/pressure/" + p.stem + ".class" for p in pressure.glob("*.java"))
 required.update({"yugen/world/blocks/fluid/PressureBlock.class", "yugen/systems/IndustrialSimulation.class"})
+industrial = root / "src/yugen/systems/industrial"
+required.update("yugen/systems/industrial/" + p.stem + ".class" for p in industrial.glob("*.java"))
+required.update("yugen/world/blocks/industrial/" + p.stem + ".class" for p in (root / "src/yugen/world/blocks/industrial").glob("*.java"))
 fixture_names = {p.name for p in fixtures.glob("*.json")}
 test_classes = {p.stem for p in (root / "tests").rglob("*.java")}
 

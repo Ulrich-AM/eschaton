@@ -68,12 +68,12 @@ public class PressureBlock extends Block{
         @Override public float moveLiquidForward(boolean leaks,Liquid liquid){return 0;}
         @Override public float moveLiquid(Building next,Liquid liquid){return 0;}
         @Override public void pressureProduction(double seconds,PressureManager.Ledger ledger){
-            if(!enabled)return;
+            if(Vars.net.client()||!enabled||!isValid()||chamber.ruptured())return;
             if(kind==Kind.source){
                 Fluid f=chamberDefinition.fluid(selected);
-                if(f!=null)ledger.inject(f,chamber.inject(f,rate*seconds,Math.min(safePressure,target/100d)));
+                if(f!=null){var plan=ChamberChange.injection(chamber,f,rate*seconds,target/100d);if(plan.valid()){plan.commit();ledger.inject(f,plan.difference());}}
             }else if(kind==Kind.sink){
-                Fluid f=chamber.fluid();ledger.drain(f,chamber.drain(rate*seconds));
+                Fluid f=chamber.fluid();var plan=ChamberChange.extraction(chamber,rate*seconds);if(plan.valid()){plan.commit();ledger.drain(f,-plan.difference());}
             }
         }
         private void apply(String s){

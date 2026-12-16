@@ -15,12 +15,18 @@ import yugen.systems.pressure.PressureChamber.Fluid;
 
 public final class PressureManager{
     public static final PressureManager instance=new PressureManager();
+    public enum Reason{testSource,testSink,manualWater,recipeWater,recipeSteam,gearboxSteam,removal,rupture}
     public static final class Ledger{
         private final Map<Fluid,Double> injected=new HashMap<>(),drained=new HashMap<>(),discarded=new HashMap<>();
+        private final Map<Reason,Map<Fluid,Double>> byReason=new EnumMap<>(Reason.class);
         private double roundoff;
-        public void inject(Fluid f,double amount){record(injected,f,amount);}
-        public void drain(Fluid f,double amount){record(drained,f,amount);}
-        private void discard(Fluid f,double amount){record(discarded,f,amount);}
+        public void inject(Fluid f,double amount){inject(f,amount,Reason.testSource);}
+        public void inject(Fluid f,double amount,Reason reason){record(injected,f,amount);detail(reason,f,amount);}
+        public void drain(Fluid f,double amount){drain(f,amount,Reason.testSink);}
+        public void drain(Fluid f,double amount,Reason reason){record(drained,f,amount);detail(reason,f,amount);}
+        private void discard(Fluid f,double amount,Reason reason){record(discarded,f,amount);detail(reason,f,amount);}
+        private void detail(Reason reason,Fluid f,double amount){if(amount>0&&f!=null)record(byReason.computeIfAbsent(reason,r->new HashMap<>()),f,amount);}
+        public Map<Fluid,Double> quantities(Reason reason){return Map.copyOf(byReason.getOrDefault(reason,Map.of()));}
         private void record(Map<Fluid,Double> map,Fluid f,double amount){
             if(amount>0&&f!=null)map.merge(f,amount,Double::sum);
         }
@@ -61,10 +67,11 @@ public final class PressureManager{
         Owner o=b.tile==null?null:owners.get(b.pos());
         if(o==null||o.building()!=b||o.team()!=b.team.id||o.rotation()!=b.rotation){pending.add(b);dirty=true;}
     }
-    public void removed(Building b){
+    public void removed(Building b){remove(b,Reason.removal);}
+    private void remove(Building b,Reason reason){
         if(!Vars.net.client()&&b instanceof PressureProvider provider){
             for(PressureChamber c:provider.pressureChambers()){
-                ledger.discard(c.fluid(),c.quantity());c.drain(c.quantity());
+                ledger.discard(c.fluid(),c.quantity(),reason);c.drain(c.quantity());
             }
         }
         pending.remove(b);removed.add(b);dirty=true;
@@ -78,7 +85,7 @@ public final class PressureManager{
         for(var it=owners.values().iterator();it.hasNext();){
             Owner o=it.next();Building b=o.building();
             if(!live(b)){
-                for(var n:o.nodes()){var c=n.chamber();ledger.discard(c.fluid(),c.quantity());c.drain(c.quantity());}
+                for(var n:o.nodes()){var c=n.chamber();ledger.discard(c.fluid(),c.quantity(),Reason.removal);c.drain(c.quantity());}
                 it.remove();dirty=true;
             }else if(o.team()!=b.team.id||o.rotation()!=b.rotation){pending.add(b);dirty=true;}
         }
@@ -106,13 +113,19 @@ public final class PressureManager{
         List<Building> failures=new ArrayList<>();
         for(Owner o:owners.values())if(live(o.building())&&o.nodes().stream().anyMatch(n->n.chamber().ruptured()))failures.add(o.building());
         for(Building b:failures)if(live(b)){
-            removed(b);b.kill();
+            remove(b,Reason.rupture);b.kill();
         }
+    }
+    public void prepare(){
+        if(Vars.net.client())return;
+        reconcile();rupture();if(dirty)reconcile();
     }
     public void step(double seconds){
         if(Vars.net.client()||!Double.isFinite(seconds)||seconds<=0)return;
-        reconcile();rupture();if(dirty)reconcile();
-        for(Owner o:owners.values())if(live(o.building()))((PressureProvider)o.building()).pressureProduction(seconds,ledger);
+        prepare();
+        for(int order=0;order<=2;order++)for(Owner o:owners.values())if(live(o.building())){
+            PressureProvider p=(PressureProvider)o.building();if(p.productionOrder()==order)p.pressureProduction(seconds,ledger);
+        }
         rupture();if(dirty)reconcile();
         double remaining=seconds;
         limited=false;

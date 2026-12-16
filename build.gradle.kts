@@ -17,7 +17,7 @@ val sdkRoot: String? = System.getenv("ANDROID_HOME") ?: System.getenv("ANDROID_S
 val projectName = project.name
 
 repositories{
-    mavenCentral()
+    mavenCentral{ content{ excludeGroup("Anuken") } }
 
     //Downloads the dependencies JAR file from Mindustry releases; does not use any real repository. Surprisingly, this is the most reliable option.
     ivy{
@@ -55,6 +55,8 @@ dependencies{
     compileOnly(if(mindustryVersion == "be") "Anuken:MindustryBuilds:latest" else "Anuken:Mindustry:$mindustryVersion")
 
     testImplementation("Anuken:Mindustry:$mindustryVersion")
+    //the dependency jar omits native maps and other internal runtime assets
+    testRuntimeOnly("Anuken:Mindustry:$mindustryVersion:server-release")
     testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
