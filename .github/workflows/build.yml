@@ -11,6 +11,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Phase 0 isolated numerical checks
+        run: node scripts/phase0-numerical-checks.js
       - name: Test and build desktop JAR
         run: |
           chmod +x ./gradlew

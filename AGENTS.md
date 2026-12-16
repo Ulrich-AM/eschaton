@@ -71,6 +71,18 @@ package yugen.world.blocks;
 - avoid unrelated code cleanup in feature changes
 - verify Mindustry API compatibility and tests before reporting success
 
+## mechanical and pressure development constraints
+
+- use ESCHATON for new documentation; retain existing yugen packages and internal identifiers until an explicit migration
+- follow the Phase 0 contract in `docs/mechanical-fluid-architecture.md` and original engine research in `docs/mechanical-fluid-engine-research.md`
+- keep mechanical logical-channel trees, pressure chamber graphs and electricity separate; use explicit conversion transactions
+- one authoritative resource owner; no gameplay mutation or resource allocation in drawing or efficiency queries
+- keep simulation independent of animation; preserve the existing reusable animation runtime
+- cache topology until dirty, use iterative traversals, avoid per-step full world scans
+- production phases must be independently testable and preserve automated regressions after removing demos
+- no sprites, placeholder sprite files, vanilla sprite copies, descriptions or lore, final balancing, rectangular footprints or global vanilla changes for the crude systems unless explicitly requested
+- use configurable placeholder content statistics and native missing textures; do not hardcode balance into solver algorithms
+
 ## planned hybrid 2d/3d rendering framework
 
 These are conceptual goals, not finalized APIs or implemented features.

@@ -1,0 +1,217 @@
+{
+  "checks": 727840,
+  "results": {
+    "mechanical": {
+      "rpm": 140.30497899038338,
+      "torque": 13.612199159615336,
+      "power": 199.99999999999997,
+      "branchTorques": [
+        4.403049789903834,
+        9.2091493697115
+      ],
+      "rootmostFailures": [
+        0,
+        3
+      ],
+      "stress": [
+        1.0199999999999998,
+        2.0399999999999996,
+        0.53,
+        0.99
+      ]
+    },
+    "topology": [
+      {
+        "status": "valid",
+        "order": [
+          "s",
+          "split",
+          "horizontal",
+          "load"
+        ]
+      },
+      {
+        "status": "valid",
+        "order": [
+          "other",
+          "vertical"
+        ]
+      }
+    ],
+    "fluid": [
+      {
+        "name": "equal",
+        "total": 2,
+        "quantity": [
+          1,
+          1
+        ],
+        "pressureRange": [
+          0.9999999999999993,
+          0.9999999999999998
+        ]
+      },
+      {
+        "name": "unequal",
+        "total": 4,
+        "quantity": [
+          1,
+          3
+        ],
+        "pressureRange": [
+          0.999999999999999,
+          0.9999999999999996
+        ]
+      },
+      {
+        "name": "branch",
+        "total": 4,
+        "quantity": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "pressureRange": [
+          1,
+          1.0000000000000002
+        ]
+      },
+      {
+        "name": "merge",
+        "total": 8,
+        "quantity": [
+          2.66666667,
+          2.66666667,
+          2.66666667
+        ],
+        "pressureRange": [
+          2.6666666666666634,
+          2.666666666666667
+        ]
+      },
+      {
+        "name": "cycle",
+        "total": 4,
+        "quantity": [
+          1.33333333,
+          1.33333333,
+          1.33333333
+        ],
+        "pressureRange": [
+          1.3333333333333335,
+          1.3333333333333337
+        ]
+      },
+      {
+        "name": "stiff-liquid",
+        "total": 3,
+        "quantity": [
+          1,
+          2
+        ],
+        "pressureRange": [
+          1,
+          1
+        ]
+      },
+      {
+        "name": "full-limit",
+        "total": 4.99,
+        "quantity": [
+          3.99,
+          1
+        ],
+        "pressureRange": [
+          1,
+          3.99
+        ]
+      },
+      {
+        "name": "nearly-empty",
+        "total": 0.00001,
+        "quantity": [
+          0.000005,
+          0.000005
+        ],
+        "pressureRange": [
+          0.000005,
+          0.000005
+        ]
+      },
+      {
+        "name": "large-delta",
+        "total": 8,
+        "quantity": [
+          4,
+          4
+        ],
+        "pressureRange": [
+          4,
+          4
+        ]
+      },
+      {
+        "name": "high-degree",
+        "total": 8,
+        "pressureRange": [
+          0.24242424242424238,
+          0.24242424242424238
+        ]
+      }
+    ],
+    "incompatible": {
+      "type": "steam",
+      "quantity": 0.4
+    },
+    "conversion": {
+      "budget": 17.280000000000005,
+      "x": 0.9861218113400266,
+      "mechanicalRPM": 100,
+      "work": 10.471975511965976,
+      "coupledSteam": 1.157863134396138
+    },
+    "subdivisions": [
+      {
+        "dt": 0.02,
+        "p0": 1.0000000000000033,
+        "p1": 1
+      },
+      {
+        "dt": 0.05,
+        "p0": 1.0000000000000009,
+        "p1": 0.9999999999999998
+      },
+      {
+        "dt": 0.1,
+        "p0": 0.9999999999999998,
+        "p1": 0.9999999999999993
+      },
+      {
+        "dt": 0.5,
+        "p0": 1,
+        "p1": 1
+      }
+    ],
+    "benchmark": [
+      {
+        "chambers": 256,
+        "edges": 255,
+        "steps": 100,
+        "ms": 74
+      },
+      {
+        "chambers": 1024,
+        "edges": 1023,
+        "steps": 100,
+        "ms": 258
+      },
+      {
+        "chambers": 4096,
+        "edges": 4095,
+        "steps": 100,
+        "ms": 1079
+      }
+    ]
+  }
+}
