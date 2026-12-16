@@ -6,6 +6,7 @@ package yugen.world.blocks.industrial;
 
 import arc.graphics.Color;
 import yugen.graphics.IndustrialVisuals;
+import yugen.systems.industrial.IndustrialTelemetry;
 import arc.graphics.g2d.TextureRegion;
 import arc.util.Eachable;
 import mindustry.entities.units.BuildPlan;
@@ -37,8 +38,8 @@ public abstract class ChamberBlock extends Block{
     protected static Fluid fluid(Liquid liquid){return new Fluid(liquid.name,liquid.gas);}
     protected static String number(double v){return IndustrialVisuals.number(v);}
     protected void chamberBars(int index,String name){
-        addBar(name+"-quantity",(ChamberBuild b)->new Bar(()->name+": "+number(b.chambers.get(index).quantity()),()->Color.sky,()->(float)(b.chambers.get(index).quantity()/definitions.get(index).capacity())));
-        addBar(name+"-pressure",(ChamberBuild b)->new Bar(()->name+" pressure: "+number(b.chambers.get(index).pressure()),()->Color.sky,()->(float)Math.min(1,b.chambers.get(index).pressure()/definitions.get(index).rupture())));
+        addBar(name+"-quantity",(ChamberBuild b)->new Bar(()->name+": "+number(IndustrialTelemetry.quantity(b,index,b.chambers.get(index))),()->Color.sky,()->IndustrialTelemetry.fraction(IndustrialTelemetry.quantity(b,index,b.chambers.get(index)),definitions.get(index).capacity())));
+        addBar(name+"-pressure",(ChamberBuild b)->new Bar(()->name+" pressure: "+number(IndustrialTelemetry.pressure(b,index,b.chambers.get(index))),()->Color.sky,()->IndustrialTelemetry.fraction(IndustrialTelemetry.pressure(b,index,b.chambers.get(index)),definitions.get(index).rupture())));
     }
     public abstract class ChamberBuild extends Building implements PressureProvider{
         @Override public void draw(){IndustrialVisuals.draw(this,true);}

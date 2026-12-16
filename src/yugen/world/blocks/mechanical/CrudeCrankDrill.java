@@ -8,6 +8,7 @@ package yugen.world.blocks.mechanical;
 
 import arc.graphics.Color;
 import yugen.graphics.IndustrialVisuals;
+import yugen.systems.industrial.IndustrialTelemetry;
 import arc.util.Eachable;
 import mindustry.entities.units.BuildPlan;
 
@@ -44,8 +45,8 @@ public class CrudeCrankDrill extends Drill{
     }
     @Override public void setBars(){
         super.setBars();
-        addBar("mechanical-rpm",(CrankBuild b)->new Bar(()->"RPM: "+IndustrialVisuals.number(b.result().rpm()),()->Color.sky,()->(float)Math.min(1,b.result().rpm()/ratedRPM)));
-        addBar("mechanical-torque",(CrankBuild b)->new Bar(()->"Torque: "+IndustrialVisuals.number(b.result().torque()),()->Color.sky,()->(float)Math.min(1,b.result().torque()/ratedTorque)));
+        addBar("mechanical-rpm",(CrankBuild b)->new Bar(()->"RPM: "+IndustrialVisuals.number(IndustrialTelemetry.value(b,0,b.result().rpm())),()->Color.sky,()->IndustrialTelemetry.fraction(IndustrialTelemetry.value(b,0,b.result().rpm()),ratedRPM)));
+        addBar("mechanical-torque",(CrankBuild b)->new Bar(()->"Torque: "+IndustrialVisuals.number(IndustrialTelemetry.value(b,1,b.result().torque())),()->Color.sky,()->IndustrialTelemetry.fraction(IndustrialTelemetry.value(b,1,b.result().torque()),ratedTorque)));
     }
     public class CrankBuild extends DrillBuild implements MechanicalProvider{
         private String progressOre="";

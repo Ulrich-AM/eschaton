@@ -7,13 +7,14 @@ import mindustry.game.EventType.Trigger;
 import yugen.systems.mechanical.MechanicalManager;
 import yugen.systems.pressure.PressureManager;
 import yugen.systems.industrial.PumpInteraction;
+import yugen.systems.industrial.IndustrialTelemetry;
 
 public final class IndustrialSimulation{
     private static boolean installed;
     private IndustrialSimulation(){}
     public static void install(){
         if(installed)return;installed=true;
-        MechanicalManager.instance.install();PressureManager.instance.install();PumpInteraction.install();
+        MechanicalManager.instance.install();PressureManager.instance.install();PumpInteraction.install();IndustrialTelemetry.install();
         Events.run(Trigger.afterGameUpdate,IndustrialSimulation::update);
     }
     public static void step(double seconds){

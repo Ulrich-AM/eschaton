@@ -23,7 +23,7 @@ public class CrudeManualPump extends ChamberBlock{
     public double volume=10,capacity=30,safe=1.8,rupture=2,resistance=.1,rate=6,interactionRange=6,leaseTimeout=.5;
     public Port outlet=new Port(1,0,0,Direction.output);
     public CrudeManualPump(String name){
-        super(name);size=3;floating=true;placeableLiquid=true;configurable=false;buildType=PumpBuild::new;
+        super(name);size=3;floating=true;placeableLiquid=true;configurable=false;consumesTap=true;buildType=PumpBuild::new;
     }
     @Override public void init(){
         if(!Double.isFinite(rate)||rate<0||!Double.isFinite(interactionRange)||interactionRange<=0||!Double.isFinite(leaseTimeout)||leaseTimeout<=0)

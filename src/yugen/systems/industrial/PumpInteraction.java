@@ -10,7 +10,8 @@ import arc.Events;
 import arc.Core;
 import arc.input.InputProcessor;
 import arc.input.KeyCode;
-import mindustry.input.Binding;
+import mindustry.input.InputHandler;
+import arc.func.Boolp;
 import mindustry.Vars;
 import mindustry.entities.Units;
 import mindustry.game.EventType.*;
@@ -29,6 +30,8 @@ public final class PumpInteraction{
     private static PumpBuild held;
     private static long localSequence,requestId,token,lastSend;
     private static int pointer=-1;
+    private static final Boolp pumpLock=()->held!=null;
+    private static InputHandler lockOwner;
     private PumpInteraction(){}
     public static void install(){
         if(installed)return;installed=true;
@@ -56,7 +59,11 @@ public final class PumpInteraction{
         Events.run(Trigger.update,()->{
             if(!playing()){leases.clear();held=null;token=0;return;}
             if(held!=null){
-                if(Vars.headless||Vars.control==null||Vars.control.input.isPlacing()||Vars.control.input.isBreaking()||Vars.control.input.commandMode||Vars.control.input.locked()||pointer>=0&&!Core.input.isTouched(pointer)||!valid(Vars.player,held)){release(held);return;}
+                if(Vars.control!=null&&lockOwner!=Vars.control.input){
+                    if(lockOwner!=null)lockOwner.inputLocks.remove(pumpLock,true);
+                    lockOwner=Vars.control.input;lockOwner.addLock(pumpLock);
+                }
+                if(Vars.headless||Vars.control==null||Vars.control.input.isPlacing()||Vars.control.input.isBreaking()||Vars.control.input.commandMode||Vars.control.input.inputLocks.contains(l->l!=pumpLock&&l.get())||Core.scene.hasDialog()||pointer>=0&&!Core.input.isTouched(pointer)||!valid(Vars.player,held)){release(held);return;}
                 Vars.player.shooting=false;Vars.player.unit().controlWeapons(false,false);
                 long now=System.nanoTime();
                 if(token!=0&&now-lastSend>=150000000L){lastSend=now;send("r,"+held.pos()+","+token+","+(++localSequence));}
@@ -78,7 +85,9 @@ public final class PumpInteraction{
     }
     public static void hold(PumpBuild b,int touchPointer){
         if(held!=null)release(held);
-        held=b;pointer=touchPointer;token=0;localSequence=0;requestId++;lastSend=System.nanoTime();
+        held=b;pointer=touchPointer;
+        if(Vars.control!=null&&lockOwner!=Vars.control.input){if(lockOwner!=null)lockOwner.inputLocks.remove(pumpLock,true);lockOwner=Vars.control.input;lockOwner.addLock(pumpLock);}
+        token=0;localSequence=0;requestId++;lastSend=System.nanoTime();
         send("s,"+b.pos()+","+requestId);
     }
     public static void release(PumpBuild b){

@@ -7,6 +7,7 @@ package yugen.world.blocks.mechanical;
 
 import arc.graphics.Color;
 import yugen.graphics.IndustrialVisuals;
+import yugen.systems.industrial.IndustrialTelemetry;
 import arc.graphics.g2d.TextureRegion;
 import arc.util.Eachable;
 import mindustry.entities.units.BuildPlan;
@@ -61,9 +62,9 @@ public class MechanicalBlock extends Block{
     @Override public void setBars(){
         super.setBars();
         if(kind==Kind.junction)return;
-        addBar("mechanical-torque",(MechanicalBuild b)->new Bar(()->"Torque: "+IndustrialVisuals.number(b.result(0).torque()),()->Color.sky,()->(float)Math.min(1,b.result(0).torque()/maxTorque)));
-        addBar("mechanical-rpm",(MechanicalBuild b)->new Bar(()->"RPM: "+IndustrialVisuals.number(b.result(0).rpm()),()->Color.sky,()->(float)Math.min(1,b.result(0).rpm()/maxRPM)));
-        addBar("mechanical-stress",(MechanicalBuild b)->new Bar(()->"Stress: "+IndustrialVisuals.number(b.result(0).stress()),()->Color.orange,()->(float)Math.min(1,b.result(0).stress()/maxStress)));
+        addBar("mechanical-torque",(MechanicalBuild b)->new Bar(()->"Torque: "+IndustrialVisuals.number(IndustrialTelemetry.value(b,1,b.result(0).torque())),()->Color.sky,()->IndustrialTelemetry.fraction(IndustrialTelemetry.value(b,1,b.result(0).torque()),maxTorque)));
+        addBar("mechanical-rpm",(MechanicalBuild b)->new Bar(()->"RPM: "+IndustrialVisuals.number(IndustrialTelemetry.value(b,0,b.result(0).rpm())),()->Color.sky,()->IndustrialTelemetry.fraction(IndustrialTelemetry.value(b,0,b.result(0).rpm()),maxRPM)));
+        addBar("mechanical-stress",(MechanicalBuild b)->new Bar(()->"Stress: "+IndustrialVisuals.number(IndustrialTelemetry.value(b,2,b.result(0).stress())),()->Color.orange,()->IndustrialTelemetry.fraction(IndustrialTelemetry.value(b,2,b.result(0).stress()),maxStress)));
         if(kind==Kind.source||kind==Kind.consumer){
             addBar("requested",(MechanicalBuild b)->new Bar(()->"Requested torque: "+b.result(0).requestedTorque(),()->Color.sky,()->0f));
             addBar("delivered",(MechanicalBuild b)->new Bar(()->"Delivered power: "+b.result(0).power(),()->Color.sky,()->0f));

@@ -13,6 +13,7 @@ import mindustry.ui.Bar;
 import java.util.*;
 import yugen.content.YugenLiquids;
 import yugen.systems.industrial.SteamEnergyModel;
+import yugen.systems.industrial.IndustrialTelemetry;
 import yugen.systems.mechanical.*;
 import yugen.systems.mechanical.MechanicalTopology.*;
 import yugen.systems.pressure.*;
@@ -40,8 +41,8 @@ public class CrudeGearbox extends ChamberBlock{
     public double ratio(int index){return minGear+(maxGear-minGear)*index/gearSteps;}
     @Override public void setBars(){
         super.setBars();chamberBars(0,"Steam");
-        addBar("rpm",(GearBuild b)->new Bar(()->"RPM: "+number(b.result().rpm()),()->Color.sky,()->(float)Math.min(1,b.result().rpm()/referenceRPM)));
-        addBar("torque",(GearBuild b)->new Bar(()->"Torque: "+number(b.result().torque()),()->Color.sky,()->(float)Math.min(1,b.result().torque()/maxTorque)));
+        addBar("rpm",(GearBuild b)->new Bar(()->"RPM: "+number(IndustrialTelemetry.value(b,0,b.result().rpm())),()->Color.sky,()->IndustrialTelemetry.fraction(IndustrialTelemetry.value(b,0,b.result().rpm()),referenceRPM)));
+        addBar("torque",(GearBuild b)->new Bar(()->"Torque: "+number(IndustrialTelemetry.value(b,1,b.result().torque())),()->Color.sky,()->IndustrialTelemetry.fraction(IndustrialTelemetry.value(b,1,b.result().torque()),maxTorque)));
     }
     public class GearBuild extends ChamberBuild implements MechanicalProvider{
         public int gear=defaultGear;

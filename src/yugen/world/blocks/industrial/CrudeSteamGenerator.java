@@ -17,6 +17,7 @@ import mindustry.ui.Bar;
 import java.util.*;
 import yugen.content.YugenLiquids;
 import yugen.systems.industrial.SteamRecipe;
+import yugen.systems.industrial.IndustrialTelemetry;
 import yugen.systems.mechanical.MechanicalTopology.Port;
 import yugen.systems.mechanical.MechanicalTopology.Direction;
 import yugen.systems.pressure.*;
@@ -36,8 +37,8 @@ public class CrudeSteamGenerator extends ChamberBlock{
     }
     @Override public void setBars(){
         super.setBars();chamberBars(0,"Water");chamberBars(1,"Steam");
-        addBar("fuel",(GeneratorBuild b)->new Bar(()->"Fuel: "+number(b.credit/batch)+" coal",()->Color.orange,()->(float)(b.credit/batch)));
-        addBar("production",(GeneratorBuild b)->new Bar(()->"Steam/s: "+number(b.actualRate),()->Color.sky,()->(float)(b.actualRate/rate)));
+        addBar("fuel",(GeneratorBuild b)->new Bar(()->"Fuel: "+number(IndustrialTelemetry.value(b,9,b.credit)/batch)+" coal",()->Color.orange,()->IndustrialTelemetry.fraction(IndustrialTelemetry.value(b,9,b.credit),batch)));
+        addBar("production",(GeneratorBuild b)->new Bar(()->"Steam/s: "+number(IndustrialTelemetry.value(b,10,b.actualRate)),()->Color.sky,()->IndustrialTelemetry.fraction(IndustrialTelemetry.value(b,10,b.actualRate),rate)));
     }
     public class GeneratorBuild extends ChamberBuild{
         private double credit,actualRate;
