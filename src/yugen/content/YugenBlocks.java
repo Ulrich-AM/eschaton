@@ -48,6 +48,7 @@ public final class YugenBlocks{
     private static Block create(String name,Kind kind,boolean test){
         MechanicalBlock b=new MechanicalBlock(name,kind);
         b.health=100;b.alwaysUnlocked=true;b.generateIcons=false;
+        if(kind==Kind.shaft||kind==Kind.splitter||kind==Kind.junction)b.stressCoefficient=20;
         b.requirements(Category.distribution,test?BuildVisibility.sandboxOnly:BuildVisibility.shown,test?ItemStack.with():ItemStack.with(Items.copper,1));
         return b;
     }

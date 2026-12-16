@@ -84,7 +84,7 @@ public class NativeIndustrialTest{
         var vanilla=place(9,20,Blocks.liquidSource);vanilla.liquids.add(Liquids.water,5);
         vanilla.moveLiquid(pipe,Liquids.water);assertEquals(5,pipe.chamber.quantity());
         PressureManager.instance.step(.1);assertTrue(neighbor.chamber.quantity()>0);
-        assertEquals(5,pipe.chamber.quantity()+neighbor.chamber.quantity(),1e-9);
+        assertEquals(5,pipe.chamber.quantity()+neighbor.chamber.quantity()+PressureManager.instance.ledger().quantities(PressureManager.Reason.liquidLeak).getOrDefault(water,0d),1e-9);
         var bytes=new ByteArrayOutputStream();pipe.write(new Writes(new DataOutputStream(bytes)));
         double saved=pipe.chamber.quantity();pipe.chamber.drain(saved);
         pipe.read(new Reads(new DataInputStream(new ByteArrayInputStream(bytes.toByteArray()))),pipe.version());

@@ -25,21 +25,23 @@ public class PressureBlock extends Block{
     public enum Kind{pipe,source,sink}
     public final Kind kind;
     public double volume=10,capacity=30,safePressure=1,rupturePressure=2,resistance=1,gasK=1,liquidK=.5,stiffness=8;
-    public int defaultRate=10,defaultTarget=100,maximumRate=10000;
+    public double outletResistance=1;
+    public int defaultRate=10,defaultTarget=50,maximumRate=10000;
     private Definition chamberDefinition;
     public PressureBlock(String name,Kind kind){
         super(name);this.kind=kind;
-        size=1;solid=true;update=true;rotate=kind!=Kind.pipe;hasLiquids=false;outputsLiquid=false;
+        size=1;solid=true;update=true;rotate=true;conveyorPlacement=kind==Kind.pipe;hasLiquids=false;outputsLiquid=false;
         canPickup=false;updateInUnits=false;canOverdrive=false;generateIcons=false;
         configurable=kind!=Kind.pipe;saveConfig=configurable;
         buildType=PressureBuild::new;
         if(configurable)config(String.class,(PressureBuild b,String s)->b.apply(s));
     }
     @Override public void init(){
+        if(!Double.isFinite(outletResistance)||outletResistance<=0||!Double.isFinite(1/outletResistance))throw new IllegalArgumentException("outlet resistance");
         Set<Fluid> fluids=new HashSet<>();
         for(Liquid l:Vars.content.liquids())fluids.add(new Fluid(l.name,l.gas));
         List<Port> ports=new ArrayList<>();
-        if(kind==Kind.pipe)for(int i=0;i<4;i++)ports.add(new Port(0,0,i,Direction.both));
+        if(kind==Kind.pipe)for(int i=0;i<4;i++)ports.add(new Port(0,0,i,i==0?Direction.output:Direction.input));
         else ports.add(new Port(0,0,kind==Kind.source?0:2,kind==Kind.source?Direction.output:Direction.input));
         chamberDefinition=new Definition(0,volume,capacity,safePressure,rupturePressure,resistance,gasK,liquidK,stiffness,fluids,ports);
         super.init();
@@ -57,7 +59,8 @@ public class PressureBlock extends Block{
         private String selected=Liquids.water.name;
         private int rate=defaultRate,target=defaultTarget;
         @Override public List<PressureChamber> pressureChambers(){return chambers;}
-        @Override public int pressureRotation(){return kind==Kind.pipe?0:rotation;}
+        @Override public double outletConductance(int chamberIndex){return kind==Kind.pipe&&chamberIndex==0?1/outletResistance:0;}
+        @Override public int pressureRotation(){return rotation;}
         @Override public void created(){super.created();PressureManager.instance.changed(this);}
         @Override public void onProximityUpdate(){super.onProximityUpdate();PressureManager.instance.changed(this);}
         @Override public void onRemoved(){PressureManager.instance.removed(this);super.onRemoved();}

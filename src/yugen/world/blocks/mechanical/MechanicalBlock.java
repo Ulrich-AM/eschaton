@@ -27,7 +27,7 @@ public class MechanicalBlock extends Block{
     private List<Definition> channels;
     public MechanicalBlock(String name,Kind kind){
         super(name);this.kind=kind;
-        size=1;update=true;solid=true;rotate=kind!=Kind.junction;canPickup=false;updateInUnits=false;canOverdrive=false;
+        size=1;conveyorPlacement=kind==Kind.shaft||kind==Kind.splitter;update=true;solid=true;rotate=kind!=Kind.junction;canPickup=false;updateInUnits=false;canOverdrive=false;
         buildType=MechanicalBuild::new;
         configurable=kind==Kind.source||kind==Kind.consumer;saveConfig=configurable;
         if(configurable)config(String.class,(MechanicalBuild b,String s)->b.apply(s));
@@ -38,7 +38,7 @@ public class MechanicalBlock extends Block{
     }
     @Override public void init(){
         channels=switch(kind){
-            case shaft->List.of(definition(0,Role.transmission,1,1,port(2,Direction.input),port(0,Direction.output)));
+            case shaft->List.of(definition(0,Role.transmission,1,1,port(2,Direction.input),port(1,Direction.input),port(3,Direction.input),port(0,Direction.output)));
             case splitter->List.of(definition(0,Role.transmission,1,3,port(2,Direction.input),port(0,Direction.output),port(1,Direction.output),port(3,Direction.output)));
             case junction->List.of(definition(0,Role.transmission,1,1,port(0,Direction.both),port(2,Direction.both)),
                 definition(1,Role.transmission,1,1,port(1,Direction.both),port(3,Direction.both)));

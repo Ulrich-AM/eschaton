@@ -9,13 +9,17 @@ import arc.Events;
 import mindustry.Vars;
 import mindustry.game.EventType.*;
 import mindustry.gen.Building;
+import mindustry.world.Tile;
+import mindustry.content.Blocks;
+import mindustry.entities.Puddles;
+import yugen.systems.mechanical.MechanicalTopology;
 import java.util.*;
 import yugen.systems.mechanical.MechanicalTopology.Key;
 import yugen.systems.pressure.PressureChamber.Fluid;
 
 public final class PressureManager{
     public static final PressureManager instance=new PressureManager();
-    public enum Reason{testSource,testSink,manualWater,recipeWater,recipeSteam,gearboxSteam,removal,rupture}
+    public enum Reason{testSource,testSink,manualWater,recipeWater,recipeSteam,gearboxSteam,liquidLeak,gasVent,removal,rupture}
     public static final class Ledger{
         private final Map<Fluid,Double> injected=new HashMap<>(),drained=new HashMap<>(),discarded=new HashMap<>();
         private final Map<Reason,Map<Fluid,Double>> byReason=new EnumMap<>(Reason.class);
@@ -116,6 +120,29 @@ public final class PressureManager{
             remove(b,Reason.rupture);b.kill();
         }
     }
+    private Tile outlet(PressureNetwork.Node n){
+        Owner o=owners.get(arc.math.geom.Point2.pack(n.key().x(),n.key().y()));
+        if(o==null||o.incarnation()!=n.incarnation()||!live(o.building()))return null;
+        Building b=o.building();
+        if(((PressureProvider)b).outletConductance(n.key().index())<=0)return null;
+        Tile tile=b.tile.nearby(b.rotation);
+        return tile!=null&&tile.build==null&&tile.block()==Blocks.air&&!tile.floor().solid?tile:null;
+    }
+    private void discharge(){
+        for(var leak:network.leaks()){
+            Fluid f=leak.fluid();ledger.drain(f,leak.amount(),f.gas()?Reason.gasVent:Reason.liquidLeak);
+            Tile tile=outlet(leak.node());if(tile==null)continue;
+            var liquid=Vars.content.liquids().find(l->l.name.equals(f.name()));
+            if(liquid==null)continue;
+            if(f.gas()){
+                if(!Vars.headless&&arc.math.Mathf.chanceDelta(.06))liquid.vaporEffect.at(tile.worldx(),tile.worldy(),liquid.gasColor);
+            }else{
+                float amount=(float)Math.min(Float.MAX_VALUE,leak.amount());
+                if(amount>leak.amount())amount=Math.nextDown(amount);
+                if(amount>0)Puddles.deposit(tile,liquid,amount);
+            }
+        }
+    }
     public void prepare(){
         if(Vars.net.client())return;
         reconcile();rupture();if(dirty)reconcile();
@@ -132,8 +159,13 @@ public final class PressureManager{
         //retain elapsed time when a rupture changes the graph between passive steps
         for(int budget=16;budget>0&&remaining>0;budget--){
             if(dirty)reconcile();
+            network.updateOutlets(n->{
+                Tile tile=outlet(n);if(tile==null)return 0;
+                Owner o=owners.get(arc.math.geom.Point2.pack(n.key().x(),n.key().y()));
+                return ((PressureProvider)o.building()).outletConductance(n.key().index());
+            });
             double h=network.stableStep(remaining,budget);
-            boolean success=network.step(h,1,this::valid,this::rupture);
+            boolean success=network.step(h,1,this::valid,()->{discharge();rupture();});
             limited|=network.limited();ledger.roundoff+=network.roundoff();
             if(!success)break;
             remaining=Math.max(0,remaining-h);
