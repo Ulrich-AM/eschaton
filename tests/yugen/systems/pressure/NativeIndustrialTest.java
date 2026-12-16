@@ -106,16 +106,18 @@ public class NativeIndustrialTest{
         generator.items.add(Items.coal,10);
         assertNull(generator.liquids);assertNull(gear.liquids);assertNull(pump.liquids);
         IndustrialSimulation.step(1d/60);assertEquals(0,pump.chambers.get(0).quantity());
+        Vars.state.rules.unitCap=100;Vars.state.rules.unitCapVariable=false;
         Player operator=Player.create();operator.team(Team.sharded);
         var unit=UnitTypes.dagger.spawn(Team.sharded,pump.x,pump.y);operator.unit(unit);
-        long hold=PumpInteraction.begin(operator,pump);assertTrue(hold>0);
+        long hold=PumpInteraction.begin(operator,pump);
+        assertTrue(hold>0,()->"pump lease: player dead="+operator.dead()+" unit valid="+unit.isValid()+" pump valid="+pump.isValid()+" team="+operator.team()+" pump team="+pump.team+" unit position="+unit.x+","+unit.y+" pump="+pump.x+","+pump.y+" paused="+Vars.state.isPaused()+" client="+Vars.net.client()+" generating="+Vars.world.isGenerating());
         long start=System.nanoTime();double work=0;
         for(int i=0;i<3600;i++){
             if(i%9==0)assertTrue(PumpInteraction.renew(operator,pump,hold,i+1));
             IndustrialSimulation.step(1d/60);
             work+=MechanicalManager.instance.committedWork();
         }
-        assertTrue(drill.items.total()>0,"production chain must mine ore");
+        assertTrue(drill.items.total()>0,()->"production chain must mine ore: pump="+pump.chambers.get(0).quantity()+" water="+generator.chambers.get(0).quantity()+" steam="+generator.chambers.get(1).quantity()+" gear steam="+gear.chambers.get(0).quantity()+" gear result="+gear.result()+" drill progress="+drill.progress+" coal="+generator.items.get(Items.coal));
         assertTrue(work>0);assertTrue(generator.items.get(Items.coal)<10);
         var ledger=PressureManager.instance.ledger();
         var water=pump.chambers.get(0).definition.fluid(Liquids.water.name);
