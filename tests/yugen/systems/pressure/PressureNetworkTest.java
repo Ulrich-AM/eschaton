@@ -8,7 +8,9 @@ package yugen.systems.pressure;
 import org.junit.jupiter.api.Test;
 import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
-import yugen.systems.mechanical.MechanicalTopology.*;
+import yugen.systems.mechanical.MechanicalTopology.Key;
+import yugen.systems.mechanical.MechanicalTopology.Port;
+import yugen.systems.mechanical.MechanicalTopology.Direction;
 import yugen.systems.pressure.PressureChamber.*;
 
 public class PressureNetworkTest{
