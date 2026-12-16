@@ -25,6 +25,8 @@ required.update({"yugen/world/blocks/fluid/PressureBlock.class", "yugen/systems/
 industrial = root / "src/yugen/systems/industrial"
 required.update("yugen/systems/industrial/" + p.stem + ".class" for p in industrial.glob("*.java"))
 required.update("yugen/world/blocks/industrial/" + p.stem + ".class" for p in (root / "src/yugen/world/blocks/industrial").glob("*.java"))
+required.add("yugen/graphics/IndustrialVisuals.class")
+required.update("sprites/blocks/placeholder-"+n+".png" for n in ("1x1","2x2","3x3","directional"))
 fixture_names = {p.name for p in fixtures.glob("*.json")}
 test_classes = {p.stem for p in (root / "tests").rglob("*.java")}
 

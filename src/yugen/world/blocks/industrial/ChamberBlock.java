@@ -29,11 +29,17 @@ public abstract class ChamberBlock extends Block{
         hasLiquids=false;outputsLiquid=false;generateIcons=true;
     }
     @Override public void load(){super.load();IndustrialVisuals.load(this);}
+    @Override public void createIcons(mindustry.graphics.MultiPacker packer){super.createIcons(packer);IndustrialVisuals.compose(this,packer,true);}
     @Override public void loadIcon(){super.loadIcon();IndustrialVisuals.icon(this);}
     @Override public TextureRegion[] icons(){return IndustrialVisuals.icons(this,false);}
     @Override public void drawPlanRegion(BuildPlan plan,Eachable<BuildPlan> list){
         IndustrialVisuals.draw(this,plan.drawx(),plan.drawy(),plan.rotation,true);
         drawPlanConfig(plan,list);
+    }
+    @Override public void setStats(){
+        super.setStats();
+        double total=0;for(var d:definitions)total+=d.capacity();
+        stats.add(mindustry.world.meta.Stat.liquidCapacity,(float)total,mindustry.world.meta.StatUnit.liquidUnits);
     }
     protected static Fluid fluid(Liquid liquid){return new Fluid(liquid.name,liquid.gas);}
     protected static String number(double v){return IndustrialVisuals.number(v);}
@@ -43,6 +49,7 @@ public abstract class ChamberBlock extends Block{
     }
     public abstract class ChamberBuild extends Building implements PressureProvider{
         @Override public void draw(){IndustrialVisuals.draw(this,true);}
+        @Override public void drawSelect(){super.drawSelect();IndustrialVisuals.ports(this);}
         public final List<PressureChamber> chambers=definitions.stream().map(PressureChamber::new).toList();
         @Override public List<PressureChamber> pressureChambers(){return chambers;}
         @Override public int pressureRotation(){return rotation;}

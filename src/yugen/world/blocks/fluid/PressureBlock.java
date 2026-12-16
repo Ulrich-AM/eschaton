@@ -60,6 +60,9 @@ public class PressureBlock extends Block{
         IndustrialVisuals.draw(this,plan.drawx(),plan.drawy(),plan.rotation,true);
         drawPlanConfig(plan,list);
     }
+    @Override public void setStats(){
+        super.setStats();stats.add(mindustry.world.meta.Stat.liquidCapacity,(float)capacity,mindustry.world.meta.StatUnit.liquidUnits);
+    }
     @Override public void setBars(){
         super.setBars();
         addBar("pressure",(PressureBuild b)->new Bar(()->"Pressure: "+format(IndustrialTelemetry.pressure(b,0,b.chamber)),()->IndustrialTelemetry.pressure(b,0,b.chamber)>=safePressure?Color.orange:Color.sky,()->IndustrialTelemetry.fraction(IndustrialTelemetry.pressure(b,0,b.chamber),rupturePressure)));
@@ -68,6 +71,7 @@ public class PressureBlock extends Block{
     private static String format(double v){return IndustrialVisuals.number(v);}
     public class PressureBuild extends Building implements PressureProvider{
         @Override public void draw(){IndustrialVisuals.draw(this,true);}
+        @Override public void drawSelect(){super.drawSelect();IndustrialVisuals.ports(this);}
         public final PressureChamber chamber=new PressureChamber(chamberDefinition);
         private final List<PressureChamber> chambers=List.of(chamber);
         private String selected=Liquids.water.name;

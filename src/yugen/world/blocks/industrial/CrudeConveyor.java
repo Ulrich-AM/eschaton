@@ -8,7 +8,17 @@ import yugen.graphics.IndustrialVisuals;
 
 public class CrudeConveyor extends Conveyor{
     public CrudeConveyor(String name){
-        super(name);speed=.03f;displayedSpeed=4.2f;
+        super(name);speed=.03f;displayedSpeed=4.2f;buildType=CrudeConveyorBuild::new;
+    }
+    public class CrudeConveyorBuild extends ConveyorBuild{
+        @Override public void draw(){
+            float z=arc.graphics.g2d.Draw.z();
+            IndustrialVisuals.draw(this,true);
+            super.draw();
+            arc.graphics.g2d.Draw.z(mindustry.graphics.Layer.block-.15f);
+            arc.graphics.g2d.Draw.rect(IndustrialVisuals.arrow(),x,y,rotation*90f);
+            arc.graphics.g2d.Draw.z(z);
+        }
     }
     @Override public void load(){
         super.load();IndustrialVisuals.load(this);

@@ -6,6 +6,14 @@
 package yugen.graphics;
 
 import arc.Core;
+import arc.graphics.Color;
+import arc.graphics.g2d.Lines;
+import mindustry.graphics.MultiPacker;
+import mindustry.graphics.MultiPacker.PageType;
+import yugen.systems.mechanical.MechanicalProvider;
+import yugen.systems.mechanical.MechanicalTopology;
+import yugen.systems.mechanical.MechanicalTopology.Port;
+import yugen.systems.pressure.PressureProvider;
 import arc.graphics.g2d.Draw;
 import arc.graphics.g2d.TextureRegion;
 import mindustry.Vars;
@@ -34,6 +42,47 @@ public final class IndustrialVisuals{
     }
     public static TextureRegion[] icons(Block b,boolean directional){
         return directional&&b.size==1?new TextureRegion[]{b.region,arrow()}:new TextureRegion[]{b.region};
+    }
+    public static void compose(Block b,MultiPacker packer,boolean directional){
+        if(!directional||b.size==1)return;
+        var base=packer.get(b.region).crop();
+        var mark=packer.get(arrow()).crop();
+        try{
+            base.draw(mark,(base.width-mark.width)/2,(base.height-mark.height)/2,true);
+            packer.add(PageType.main,"block-"+b.name+"-full",base);
+        }finally{mark.dispose();base.dispose();}
+    }
+    public static void ports(Building b){
+        float old=Lines.getStroke();
+        var color=Draw.getColor().cpy();
+        try{
+            Lines.stroke(1.4f);
+            if(b instanceof MechanicalProvider m){
+                Draw.color(Color.orange);
+                for(var c:m.mechanicalChannels())for(Port p:c.ports())port(b,m.mechanicalRotation(),p);
+            }
+            if(b instanceof PressureProvider p){
+                Draw.color(Color.sky);
+                for(var c:p.pressureChambers())for(Port port:c.definition.ports())port(b,p.pressureRotation(),port);
+            }
+        }finally{Lines.stroke(old);Draw.color(color);}
+    }
+    private static void port(Building b,int rotation,Port p){
+        var c=MechanicalTopology.contact(b.tileX(),b.tileY(),b.block.size,rotation,p);
+        int dx=arc.math.geom.Geometry.d4x(c.face()),dy=arc.math.geom.Geometry.d4y(c.face());
+        float x=c.x()*Vars.tilesize+dx*Vars.tilesize*.5f,y=c.y()*Vars.tilesize+dy*Vars.tilesize*.5f;
+        float s=p.direction()==MechanicalTopology.Direction.input?-1:1;
+        Lines.line(x-dx*3,y-dy*3,x+dx*3,y+dy*3);
+        Lines.line(x+dx*s*3,y+dy*s*3,x-dy*2,y+dx*2);
+        Lines.line(x+dx*s*3,y+dy*s*3,x+dy*2,y-dx*2);
+    }
+    public static void verifyAtlas(Block... blocks){
+        for(Block b:blocks){
+            if(!b.region.found()||!b.fullIcon.found()||!b.uiIcon.found()||b.region!=base(b))
+                throw new IllegalStateException("missing industrial atlas region "+b.name);
+        }
+        if(!arrow().found())throw new IllegalStateException("missing industrial direction overlay");
+        arc.util.Log.info("ESCHATON INDUSTRIAL ATLAS PASSED @ blocks",blocks.length);
     }
     public static void draw(Block b,float x,float y,int rotation,boolean directional){
         Draw.rect(b.region,x,y);

@@ -37,6 +37,7 @@ public class CrudeCrankDrill extends Drill{
         MechanicalTopology.validateDefinitions(size,channels);super.init();
     }
     @Override public void load(){super.load();IndustrialVisuals.load(this);}
+    @Override public void createIcons(mindustry.graphics.MultiPacker packer){super.createIcons(packer);IndustrialVisuals.compose(this,packer,true);}
     @Override public void loadIcon(){super.loadIcon();IndustrialVisuals.icon(this);}
     @Override public TextureRegion[] icons(){return IndustrialVisuals.icons(this,true);}
     @Override public void drawPlanRegion(BuildPlan plan,Eachable<BuildPlan> list){
@@ -72,6 +73,7 @@ public class CrudeCrankDrill extends Drill{
         }
         @Override public boolean shouldAmbientSound(){return result().productive();}
         @Override public void draw(){IndustrialVisuals.draw(this,true);}
+        @Override public void drawSelect(){super.drawSelect();IndustrialVisuals.ports(this);}
         @Override public Plan planConsumer(int channel,Result result,double seconds){
             if(!ready()||!result.productive())return null;
             Item ore=dominantItem;int count=dominantItems,stored=items.total();float previous=progress;

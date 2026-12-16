@@ -77,6 +77,7 @@ public class MechanicalBlock extends Block{
     }
     public class MechanicalBuild extends Building implements MechanicalProvider{
         @Override public void draw(){IndustrialVisuals.draw(this,kind!=Kind.junction);}
+        @Override public void drawSelect(){super.drawSelect();IndustrialVisuals.ports(this);}
         public int rpm=defaultRPM,torque=defaultTorque,power=defaultPower;
         public int base=defaultBase,rated=defaultRated,ratedRPM=defaultRatedRPM,minRPM=defaultMinRPM,minTorque=defaultMinTorque;
         @Override public double torqueStressWeight(){return torqueWeight;}

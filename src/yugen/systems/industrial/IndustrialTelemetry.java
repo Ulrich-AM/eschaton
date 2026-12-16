@@ -18,6 +18,7 @@ import java.util.*;
 public final class IndustrialTelemetry{
     private static final String request="eschaton-industrial-read",reply="eschaton-industrial-sample";
     private static final Map<Player,Long> lastRequest=new IdentityHashMap<>();
+    private static final Map<Player,Long> lastSequence=new IdentityHashMap<>();
     private static long world,sequence,lastSend,received;
     private static Building target;
     private static TelemetryFrame frame;
@@ -28,10 +29,10 @@ public final class IndustrialTelemetry{
         Vars.netServer.addPacketHandler(request,IndustrialTelemetry::request);
         if(!Vars.headless)Vars.netClient.addPacketHandler(reply,IndustrialTelemetry::receive);
         Events.on(WorldLoadBeginEvent.class,e->reset());Events.on(ResetEvent.class,e->reset());
-        Events.on(PlayerLeave.class,e->lastRequest.remove(e.player));
+        Events.on(PlayerLeave.class,e->{lastRequest.remove(e.player);lastSequence.remove(e.player);});
         Events.run(Trigger.update,IndustrialTelemetry::update);
     }
-    private static void reset(){world++;target=null;frame=null;lastRequest.clear();lastSend=received=0;}
+    private static void reset(){world++;target=null;frame=null;lastRequest.clear();lastSequence.clear();lastSend=received=0;}
     private static boolean industrial(Building b){return b instanceof PressureProvider||b instanceof MechanicalProvider;}
     private static boolean live(Building b){return b!=null&&b.isValid()&&Vars.world.build(b.pos())==b;}
     private static void update(){
@@ -54,7 +55,8 @@ public final class IndustrialTelemetry{
             String[] a=s.split(",",-1);if(a.length!=6)return;
             long w=Long.parseLong(a[0]),seq=Long.parseLong(a[1]);int pos=Integer.parseInt(a[2]),block=Integer.parseInt(a[3]),team=Integer.parseInt(a[4]),rotation=Integer.parseInt(a[5]);
             Building b=Vars.world.build(pos);
-            if(!industrial(b)||!live(b)||b.block.id!=block||b.team.id!=team||b.rotation!=rotation||b.team!=p.team()||b.inFogTo(p.team()))return;
+            if(w<0||seq<=lastSequence.getOrDefault(p,0L)||!industrial(b)||!live(b)||b.block.id!=block||b.team.id!=team||b.rotation!=rotation||b.team!=p.team()||b.inFogTo(p.team()))return;
+            lastSequence.put(p,seq);
             List<Double> v=new ArrayList<>(Collections.nCopies(TelemetryFrame.fields,0d));
             if(b instanceof MechanicalProvider){
                 var r=MechanicalManager.instance.result(b,0);
@@ -79,12 +81,13 @@ public final class IndustrialTelemetry{
         try{
             TelemetryFrame f=TelemetryFrame.decode(s);
             if(!f.matches(world,sequence,target.pos(),target.block.id,target.team.id,target.rotation))return;
-            if(frame!=null&&f.sequence()<=frame.sequence())return;
+            if(frame!=null&&(f.sequence()<=frame.sequence()||f.serverWorld()<frame.serverWorld()))return;
+            if(frame!=null&&(f.serverWorld()!=frame.serverWorld()||f.owner()!=frame.owner())){frame=null;received=0;return;}
             frame=f;received=System.nanoTime();
         }catch(IllegalArgumentException ignored){}
     }
     private static boolean fresh(Building b){
-        return b==target&&live(b)&&Vars.player!=null&&b.team==Vars.player.team()&&frame!=null&&
+        return b==target&&live(b)&&Vars.player!=null&&b.team==Vars.player.team()&&!b.inFogTo(Vars.player.team())&&frame!=null&&
             frame.matches(world,frame.sequence(),b.pos(),b.block.id,b.team.id,b.rotation)&&System.nanoTime()-received<1500000000L;
     }
     public static double value(Building b,int field,double local){

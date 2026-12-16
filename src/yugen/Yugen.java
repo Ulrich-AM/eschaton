@@ -10,5 +10,15 @@ public class Yugen extends Mod{
         Log.info("[Yugen] Registering mod content.");
         YugenContent.load();
     }
-    @Override public void init(){IndustrialSimulation.install();}
+    @Override public void init(){
+        IndustrialSimulation.install();
+        if(!mindustry.Vars.headless)arc.Events.on(mindustry.game.EventType.ClientLoadEvent.class,e->{
+            var b=yugen.content.YugenBlocks.class;
+            try{
+                java.util.List<mindustry.world.Block> blocks=new java.util.ArrayList<>();
+                for(var f:b.getFields())if(f.getType()==mindustry.world.Block.class)blocks.add((mindustry.world.Block)f.get(null));
+                yugen.graphics.IndustrialVisuals.verifyAtlas(blocks.toArray(mindustry.world.Block[]::new));
+            }catch(ReflectiveOperationException ex){throw new IllegalStateException(ex);}
+        });
+    }
 }
