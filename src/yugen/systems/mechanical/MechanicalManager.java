@@ -13,6 +13,7 @@ import mindustry.game.EventType.*;
 import mindustry.gen.Building;
 import java.util.*;
 import yugen.systems.mechanical.MechanicalTopology.*;
+import yugen.systems.mechanical.MechanicalProvider.Plan;
 
 public final class MechanicalManager{
     public static final MechanicalManager instance=new MechanicalManager();
@@ -20,6 +21,8 @@ public final class MechanicalManager{
     private final Set<Building> pending=Collections.newSetFromMap(new IdentityHashMap<>());
     private final MechanicalTopology topology=new MechanicalTopology();
     private boolean installed,dirty=true;
+    private long transaction;
+    private final Set<Building> removed=Collections.newSetFromMap(new IdentityHashMap<>());
     private long epoch,incarnation,rebuilds;
     private record Owner(Building building,long incarnation,int team,int rotation,List<Node> nodes){}
     public void install(){
@@ -34,7 +37,7 @@ public final class MechanicalManager{
         Events.on(BuildTeamChangeEvent.class,e->changed(e.build));
         Events.run(Trigger.afterGameUpdate,this::update);
     }
-    public void reset(){owners.clear();pending.clear();topology.rebuild(List.of());epoch++;dirty=true;rebuilds=0;}
+    public void reset(){owners.clear();pending.clear();removed.clear();topology.rebuild(List.of());epoch++;dirty=true;rebuilds=0;}
     private void invalidate(){
         if(!dirty)for(Owner o:owners.values())for(Node n:o.nodes)n.invalidate();
         dirty=true;
@@ -46,12 +49,21 @@ public final class MechanicalManager{
         }
     }
     public void removed(Building b){
-        pending.remove(b);Owner o=owners.get(b.pos());
-        if(o!=null&&o.building==b){owners.remove(b.pos());invalidate();}
+        pending.remove(b);removed.add(b);invalidate();
     }
     private boolean live(Building b){return b.tile!=null&&b.isValid()&&Vars.world.build(b.pos())==b;}
     public void update(){
         if(Vars.net.client()||!Vars.state.isGame()||Vars.state.isPaused()||Vars.state.isEditor()||Vars.world.isGenerating()||!Float.isFinite(Time.delta)||Time.delta<=0)return;
+        int steps=Math.max(1,Math.min(16,(int)Math.ceil(Time.delta)));
+        double seconds=Time.delta/60d/steps;
+        for(int i=0;i<steps;i++)step(seconds);
+    }
+    private void step(double seconds){
+        for(Building b:removed){
+            Owner o=owners.get(b.pos());
+            if(o!=null&&o.building==b)owners.remove(b.pos());
+        }
+        removed.clear();
         for(Iterator<Owner> it=owners.values().iterator();it.hasNext();){
             Owner o=it.next();Building b=o.building;
             if(!live(b)){it.remove();invalidate();}
@@ -62,16 +74,42 @@ public final class MechanicalManager{
             Owner old=owners.get(b.pos());
             if(old!=null&&old.building==b&&old.team==b.team.id&&old.rotation==b.rotation)continue;
             MechanicalProvider p=(MechanicalProvider)b;List<Node> nodes=new ArrayList<>();long id=++incarnation;
+            MechanicalTopology.validateDefinitions(b.block.size,p.mechanicalChannels());
             for(Definition d:p.mechanicalChannels())nodes.add(new Node(new Key(epoch,b.tileX(),b.tileY(),d.index()),id,b.block.size,p.mechanicalRotation(),b.team.id,d));
             owners.put(b.pos(),new Owner(b,id,b.team.id,b.rotation,nodes));dirty=true;
         }
         pending.clear();
-        for(Owner o:owners.values())for(Node n:o.nodes)if(n.definition.role()==Role.source)
-            n.capability=((MechanicalProvider)o.building).mechanicalCapability(n.definition.index());
+        for(Owner o:owners.values())for(Node n:o.nodes){
+            MechanicalProvider provider=(MechanicalProvider)o.building;
+            n.capability=n.definition.role()==Role.source?provider.mechanicalCapability(n.definition.index()):new Capability(0,0,0,false);
+            n.demand=n.definition.role()==Role.consumer?provider.mechanicalDemand(n.definition.index()):new Demand(false,0,0,0,0);
+            n.torqueWeight=provider.torqueStressWeight();n.rpmWeight=provider.rpmStressWeight();
+        }
         if(dirty){
             List<Node> all=new ArrayList<>();for(Owner o:owners.values())all.addAll(o.nodes);
             topology.rebuild(all);dirty=false;rebuilds++;
-        }else topology.preview();
+        }
+        long id=++transaction;
+        var failures=MechanicalSolver.solve(topology,seconds,id);
+        //resolve physical failure identities before native callbacks can change the registry
+        List<Building> deaths=new ArrayList<>();
+        for(var key:failures){Owner o=owners.get(arc.math.geom.Point2.pack(key.x(),key.y()));if(o!=null&&o.incarnation==key.incarnation()&&live(o.building))deaths.add(o.building);}
+        for(Building b:deaths)if(live(b))b.kill();
+        for(Component c:topology.components()){
+            Node root=c.forward().get(0);
+            if(!root.result().valid()||root.result().rpm()<=0)continue;
+            List<Plan> plans=new ArrayList<>();boolean valid=true;
+            for(Node n:c.forward()){
+                Owner o=owners.get(arc.math.geom.Point2.pack(n.key.x(),n.key.y()));
+                if(o==null||o.incarnation!=n.incarnation||!live(o.building)||o.team!=o.building.team.id||o.rotation!=o.building.rotation){valid=false;break;}
+                MechanicalProvider p=(MechanicalProvider)o.building;
+                Plan plan=n==root?p.planSource(n.definition.index(),n.capability,n.result().work(),seconds):
+                    n.result().productive()?p.planConsumer(n.definition.index(),n.result(),seconds):MechanicalProvider.NONE;
+                if(plan==null||!plan.valid()){valid=false;break;}plans.add(plan);
+            }
+            if(valid)for(Plan plan:plans)if(!plan.valid()){valid=false;break;}
+            if(valid)for(Plan plan:plans)plan.commit();else MechanicalSolver.cancel(c,id);
+        }
     }
     public Result result(Building b,int channel){
         if(Vars.net.client()||dirty||!live(b))return new Result(Status.pending,0,0,0);

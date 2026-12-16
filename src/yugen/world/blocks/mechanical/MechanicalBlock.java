@@ -20,6 +20,8 @@ public class MechanicalBlock extends Block{
     public enum Kind{shaft,splitter,junction,source,consumer}
     public final Kind kind;
     public double maxTorque=100,maxRPM=600,maxStress=100,stressCoefficient=1;
+    public double torqueWeight=.7,rpmWeight=.3;
+    public int defaultBase=8,defaultRated=20,defaultRatedRPM=120,defaultMinRPM=20,defaultMinTorque=8;
     public int defaultRPM=120,defaultTorque=100,defaultPower=1000;
     public int capabilityLimit=100000;
     private List<Definition> channels;
@@ -27,7 +29,7 @@ public class MechanicalBlock extends Block{
         super(name);this.kind=kind;
         size=1;update=true;solid=true;rotate=kind!=Kind.junction;canPickup=false;updateInUnits=false;canOverdrive=false;
         buildType=MechanicalBuild::new;
-        configurable=kind==Kind.source;saveConfig=configurable;
+        configurable=kind==Kind.source||kind==Kind.consumer;saveConfig=configurable;
         if(configurable)config(String.class,(MechanicalBuild b,String s)->b.apply(s));
     }
     private Port port(int face,Direction d){return new Port(0,0,face,d);}
@@ -42,16 +44,21 @@ public class MechanicalBlock extends Block{
                 definition(1,Role.transmission,1,1,port(1,Direction.both),port(3,Direction.both)));
             case source->List.of(definition(0,Role.source,0,1,port(0,Direction.output)));
             case consumer->List.of(definition(0,Role.consumer,1,0,port(2,Direction.input)));
-        };super.init();
+        };MechanicalTopology.validateDefinitions(size,channels);super.init();
     }
     @Override public void setBars(){
         super.setBars();
         int count=kind==Kind.junction?2:1;
         for(int i=0;i<count;i++){
             final int ch=i;String label=count==1?"":i==0?"Horizontal ":"Vertical ";
-            addBar("mechanical-rpm-"+i,(MechanicalBuild b)->new Bar(()->label+"Preview RPM: "+(int)b.result(ch).rpm(),()->Color.sky,()->(float)Math.min(1,b.result(ch).rpm()/maxRPM)));
-            addBar("mechanical-torque-"+i,(MechanicalBuild b)->new Bar(()->label+"Torque: 0 (preview)",()->Color.gray,()->0f));
-            addBar("mechanical-status-"+i,(MechanicalBuild b)->new Bar(()->label+b.result(ch).status().name(),()->Color.gray,()->b.result(ch).status()==Status.preview?1f:0f));
+            addBar("mechanical-rpm-"+i,(MechanicalBuild b)->new Bar(()->label+"RPM: "+(int)b.result(ch).rpm(),()->Color.sky,()->(float)Math.min(1,b.result(ch).rpm()/maxRPM)));
+            addBar("mechanical-torque-"+i,(MechanicalBuild b)->new Bar(()->label+"Torque: "+String.format(java.util.Locale.ROOT,"%.2f",b.result(ch).torque()),()->Color.sky,()->(float)Math.min(1,b.result(ch).torque()/maxTorque)));
+            addBar("mechanical-stress-"+i,(MechanicalBuild b)->new Bar(()->label+"Stress: "+String.format(java.util.Locale.ROOT,"%.2f",b.result(ch).stress()),()->Color.orange,()->(float)Math.min(1,b.result(ch).stress()/maxStress)));
+            addBar("mechanical-status-"+i,(MechanicalBuild b)->new Bar(()->label+b.result(ch).status().name(),()->Color.gray,()->b.result(ch).rpm()>0?1f:0f));
+        }
+        if(kind==Kind.source||kind==Kind.consumer){
+            addBar("requested",(MechanicalBuild b)->new Bar(()->"Requested torque: "+b.result(0).requestedTorque(),()->Color.sky,()->0f));
+            addBar("delivered",(MechanicalBuild b)->new Bar(()->"Delivered power: "+b.result(0).power(),()->Color.sky,()->0f));
         }
         if(kind==Kind.source){
             addBar("cap-torque",(MechanicalBuild b)->new Bar(()->"Available torque limit: "+b.torque,()->Color.sky,()->(float)b.torque/capabilityLimit));
@@ -61,6 +68,10 @@ public class MechanicalBlock extends Block{
     }
     public class MechanicalBuild extends Building implements MechanicalProvider{
         public int rpm=defaultRPM,torque=defaultTorque,power=defaultPower;
+        public int base=defaultBase,rated=defaultRated,ratedRPM=defaultRatedRPM,minRPM=defaultMinRPM,minTorque=defaultMinTorque;
+        @Override public double torqueStressWeight(){return torqueWeight;}
+        @Override public double rpmStressWeight(){return rpmWeight;}
+        @Override public Demand mechanicalDemand(int ch){return enabled?new Demand(true,base,(rated-base)/(double)ratedRPM,minRPM,minTorque):new Demand(false,0,0,0,0);}
         @Override public List<Definition> mechanicalChannels(){return channels;}
         @Override public int mechanicalRotation(){return kind==Kind.junction?0:rotation;}
         @Override public Capability mechanicalCapability(int channel){return new Capability(rpm,torque,power,enabled);}
@@ -70,15 +81,33 @@ public class MechanicalBlock extends Block{
         @Override public void onRemoved(){MechanicalManager.instance.removed(this);super.onRemoved();}
         private boolean valid(int v){return v>=0&&v<=capabilityLimit;}
         private void apply(String value){
-            if(value==null||value.length()>40)return;
-            String[] parts=value.split(",",-1);if(parts.length!=3)return;
+            if(value==null||value.length()>80)return;
+            String[] parts=value.split(",",-1);
+            if(kind==Kind.consumer){
+                if(parts.length!=5)return;
+                try{
+                    int[] v=new int[5];for(int i=0;i<5;i++){v[i]=Integer.parseInt(parts[i]);if(!valid(v[i]))return;}
+                    if(v[1]<v[0]||v[2]==0||v[0]+(v[1]-v[0])/(double)v[2]*v[3]<v[4])return;
+                    base=v[0];rated=v[1];ratedRPM=v[2];minRPM=v[3];minTorque=v[4];
+                }catch(NumberFormatException ignored){}
+                return;
+            }
+            if(parts.length!=3)return;
             try{
                 int n=Integer.parseInt(parts[0]),t=Integer.parseInt(parts[1]),p=Integer.parseInt(parts[2]);
                 if(valid(n)&&valid(t)&&valid(p)){rpm=n;torque=t;power=p;}
             }catch(NumberFormatException ignored){}
         }
-        @Override public Object config(){return kind==Kind.source?rpm+","+torque+","+power:null;}
+        @Override public Object config(){return kind==Kind.source?rpm+","+torque+","+power:kind==Kind.consumer?base+","+rated+","+ratedRPM+","+minRPM+","+minTorque:null;}
         @Override public void buildConfiguration(Table table){
+            if(kind==Kind.consumer){
+                String[] labels={"Base torque","Rated torque","Rated RPM","Minimum RPM","Minimum torque"};
+                String[] values=((String)config()).split(",");
+                arc.scene.ui.TextField[] fields=new arc.scene.ui.TextField[5];
+                for(int i=0;i<5;i++){table.add(labels[i]);fields[i]=table.field(values[i],s->{}).width(100).get();table.row();}
+                table.button("Apply",()->configure(String.join(",",java.util.Arrays.stream(fields).map(f->f.getText()).toArray(String[]::new)))).colspan(2);
+                return;
+            }
             if(kind!=Kind.source)return;
             table.table(t->{
                 t.add("Target RPM");var n=t.field(""+rpm,s->{}).width(100).get();t.row();
@@ -87,11 +116,12 @@ public class MechanicalBlock extends Block{
                 t.button("Apply",()->configure(n.getText()+","+q.getText()+","+p.getText())).colspan(2);
             });
         }
-        @Override public byte version(){return 1;}
-        @Override public void write(Writes w){super.write(w);if(kind==Kind.source){w.i(rpm);w.i(torque);w.i(power);}}
+        @Override public byte version(){return 2;}
+        @Override public void write(Writes w){super.write(w);if(kind==Kind.source){w.i(rpm);w.i(torque);w.i(power);}else if(kind==Kind.consumer){w.str((String)config());}}
         @Override public void read(Reads r,byte revision){
             super.read(r,revision);
             if(kind==Kind.source&&revision>=1){int n=r.i(),t=r.i(),p=r.i();if(valid(n)&&valid(t)&&valid(p)){rpm=n;torque=t;power=p;}}
+            else if(kind==Kind.consumer&&revision>=2)apply(r.str());
         }
     }
 }

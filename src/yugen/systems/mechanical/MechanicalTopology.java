@@ -15,7 +15,7 @@ public final class MechanicalTopology{
         boolean in(){return this!=output;}
         boolean out(){return this!=input;}
     }
-    public enum Status{pending,unpowered,disconnected,cycle,multipleSources,orientation,invalidPort,inactive,preview,stale}
+    public enum Status{pending,unpowered,disconnected,cycle,multipleSources,orientation,invalidPort,inactive,preview,stale,stalled,operating,loadLimited,belowMinimum,idle,cancelled}
     public record Port(int x,int y,int face,Direction direction){
         public Port{
             if(face<0 || face>3 || direction==null)throw new IllegalArgumentException("port");
@@ -29,7 +29,16 @@ public final class MechanicalTopology{
                 !positive(maxTorque) || !positive(maxRPM) || !positive(maxStress) ||
                 !Double.isFinite(stressCoefficient) || stressCoefficient<0)throw new IllegalArgumentException("channel");
             if(role==Role.source && maxInputs!=0 || role==Role.consumer && maxOutputs!=0)throw new IllegalArgumentException("role");
-            if(new HashSet<>(ports).size()!=ports.size())throw new IllegalArgumentException("duplicate port");
+            Set<Contact> contacts=new HashSet<>();
+            int inputs=0,outputs=0;
+            for(Port p:ports){
+                if(!contacts.add(new Contact(p.x,p.y,p.face)))throw new IllegalArgumentException("duplicate port");
+                if(p.direction.in())inputs++;
+                if(p.direction.out())outputs++;
+                if(role==Role.source&&p.direction.in()||role==Role.consumer&&p.direction.out())throw new IllegalArgumentException("port role");
+            }
+            if(maxInputs>inputs||maxOutputs>outputs||role!=Role.source&&maxInputs!=1||
+                role!=Role.consumer&&maxOutputs<1)throw new IllegalArgumentException("port limits");
         }
     }
     public record Capability(double targetRPM,double maxTorque,double power,boolean active){
@@ -43,10 +52,19 @@ public final class MechanicalTopology{
             if(!finite(a)||!finite(b)||!finite(minimumRPM)||!finite(minimumTorque))throw new IllegalArgumentException("demand");
         }
     }
-    public record Result(Status status,double rpm,int sourceX,int sourceY){
-        public double torque(){return 0;}
-        public double power(){return 0;}
-        public boolean productive(){return false;}
+    public record Result(Status status,double rpm,int sourceX,int sourceY,double targetRPM,double availableTorque,
+                         double requestedTorque,double torque,double power,double work,double stress,boolean productive,long epoch){
+        public Result(Status status,double rpm,int sourceX,int sourceY){
+            this(status,rpm,sourceX,sourceY,0,0,0,0,0,0,0,false,0);
+        }
+        public boolean valid(){return status==Status.operating||status==Status.loadLimited||status==Status.belowMinimum||status==Status.idle||status==Status.stalled||status==Status.inactive;}
+    }
+    public static void validateDefinitions(int size,List<Definition> definitions){
+        Set<Integer> indices=new HashSet<>();Set<Contact> contacts=new HashSet<>();
+        for(Definition d:definitions){
+            if(!indices.add(d.index))throw new IllegalArgumentException("duplicate channel index");
+            for(Port p:d.ports)if(!contacts.add(contact(0,0,size,0,p)))throw new IllegalArgumentException("duplicate owner contact");
+        }
     }
     public record Contact(int x,int y,int face){}
     public record Key(long epoch,int x,int y,int index) implements Comparable<Key>{
@@ -79,12 +97,18 @@ public final class MechanicalTopology{
         private final List<Node> children=new ArrayList<>();
         private Node parent,source;
         private Status topology=Status.pending;
+        public Demand demand=new Demand(false,0,0,0,0);
+        public double torqueWeight=.7,rpmWeight=.3;
+        double a,b;
+        boolean failed;
+        void publish(Result value){result=value;}
         private Result result=new Result(Status.pending,0,0,0);
         public Node(Key key,long incarnation,int size,int rotation,int team,Definition definition){
             this.key=key;this.incarnation=incarnation;this.size=size;this.rotation=rotation;this.team=team;this.definition=definition;
         }
         public Node parent(){return parent;}
-        public List<Node> children(){return Collections.unmodifiableList(children);}
+        private final List<Node> childView=Collections.unmodifiableList(children);
+        public List<Node> children(){return childView;}
         public Node source(){return source;}
         public Result result(){return result;}
         public void invalidate(){result=new Result(Status.pending,0,0,0);}
