@@ -94,8 +94,8 @@ public class CrudeGearbox extends ChamberBlock{
             var torque=table.slider(0,gearSteps,1,gear,v->configure(Math.round(v))).width(170).get();
             table.row();table.label(()->"RPM "+number(target())+" | torque "+number(referenceTorque*ratio(gear)));
             //suppress change events when reflecting the authoritative canonical setting
-            rpm.update(()->{if(!rpm.isDragging()){rpm.setProgrammaticChangeEvents(false);rpm.setValue(gearSteps-gear);}});
-            torque.update(()->{if(!torque.isDragging()){torque.setProgrammaticChangeEvents(false);torque.setValue(gear);}});
+            rpm.update(()->{if(!rpm.isDragging()){rpm.setValue(gearSteps-gear,false);}});
+            torque.update(()->{if(!torque.isDragging()){torque.setValue(gear,false);}});
         }
         @Override public void write(Writes out){super.write(out);out.i(gear);}
         @Override public void read(Reads in,byte revision){super.read(in,revision);if(revision>=1){int g=in.i();if(g>=0&&g<=gearSteps)gear=g;}}

@@ -13,6 +13,12 @@ import mindustry.content.*;
 import mindustry.core.*;
 import mindustry.game.Team;
 import mindustry.gen.Building;
+import mindustry.gen.Player;
+import mindustry.world.blocks.environment.Floor;
+import yugen.systems.industrial.PumpInteraction;
+import yugen.world.blocks.industrial.CrudeManualPump.PumpBuild;
+import yugen.world.blocks.industrial.CrudeSteamGenerator.GeneratorBuild;
+import yugen.world.blocks.industrial.CrudeGearbox.GearBuild;
 import mindustry.net.Net;
 import mindustry.world.Block;
 import org.junit.jupiter.api.Test;
@@ -42,7 +48,7 @@ public class NativeIndustrialTest{
             }
             @Override public void init(){
                 try{
-                    super.init();exercise();completed.complete(null);
+                    super.init();exercise();industrialLoop();completed.complete(null);
                 }catch(Throwable t){completed.completeExceptionally(t);}
                 finally{Thread.currentThread().interrupt();}
             }
@@ -83,5 +89,52 @@ public class NativeIndustrialTest{
         PressureManager.instance.step(.1);
         assertNotSame(YugenBlocks.crudePipe,Vars.world.tile(10,20).block());
         assertEquals(30,PressureManager.instance.ledger().discarded().get(water),1e-9);
+    }
+
+    private void industrialLoop() throws Exception{
+        Vars.world.beginMapLoad();Vars.world.resize(32,32).fill();Vars.world.endMapLoad();
+        Vars.state.set(GameState.State.playing);
+        for(int x=2;x<=4;x++)for(int y=9;y<=11;y++)Vars.world.tile(x,y).setFloor((Floor)Blocks.water);
+        var pump=(PumpBuild)place(3,10,YugenBlocks.crudeManualPump);
+        place(5,10,YugenBlocks.crudePipe);
+        var generator=(GeneratorBuild)place(6,10,YugenBlocks.crudeSteamGenerator);
+        place(8,10,YugenBlocks.crudePipe);
+        var gear=(GearBuild)place(9,10,YugenBlocks.crudeGearbox);
+        place(11,10,YugenBlocks.crudeDriveshaft);
+        for(int x=12;x<=14;x++)for(int y=9;y<=11;y++)Vars.world.tile(x,y).setOverlay(Blocks.oreCopper);
+        var drill=(CrankBuild)place(13,10,YugenBlocks.crudeCrankDrill);drill.onProximityUpdate();
+        generator.items.add(Items.coal,10);
+        assertNull(generator.liquids);assertNull(gear.liquids);assertNull(pump.liquids);
+        IndustrialSimulation.step(1d/60);assertEquals(0,pump.chambers.get(0).quantity());
+        Player operator=Player.create();operator.team(Team.sharded);
+        var unit=UnitTypes.dagger.spawn(Team.sharded,pump.x,pump.y);operator.unit(unit);
+        long hold=PumpInteraction.begin(operator,pump);assertTrue(hold>0);
+        long start=System.nanoTime();double work=0;
+        for(int i=0;i<3600;i++){
+            if(i%9==0)assertTrue(PumpInteraction.renew(operator,pump,hold,i+1));
+            IndustrialSimulation.step(1d/60);
+            work+=MechanicalManager.instance.committedWork();
+        }
+        assertTrue(drill.items.total()>0,"production chain must mine ore");
+        assertTrue(work>0);assertTrue(generator.items.get(Items.coal)<10);
+        var ledger=PressureManager.instance.ledger();
+        var water=pump.chambers.get(0).definition.fluid(Liquids.water.name);
+        var steam=gear.chambers.get(0).definition.fluid(yugen.content.YugenLiquids.steam.name);
+        assertTrue(ledger.injected().getOrDefault(water,0d)>0);
+        assertTrue(ledger.injected().getOrDefault(steam,0d)>0);
+        assertTrue(ledger.drained().getOrDefault(steam,0d)>0);
+        PumpInteraction.end(operator,hold);
+        IndustrialSimulation.step(1d/60);assertEquals(0,pump.actualRate());
+        assertFalse(PumpInteraction.renew(operator,pump,hold,4000));
+        var bytes=new ByteArrayOutputStream();generator.write(new Writes(new DataOutputStream(bytes)));
+        double credit=generator.credit(),stored=generator.chambers.get(1).quantity();
+        generator.read(new Reads(new DataInputStream(new ByteArrayInputStream(bytes.toByteArray()))),generator.version());
+        assertEquals(credit,generator.credit());assertEquals(stored,generator.chambers.get(1).quantity());
+        gear.chambers.get(0).restore(steam,gear.chambers.get(0).definition.capacity());
+        IndustrialSimulation.step(1d/60);
+        assertNotSame(YugenBlocks.crudeGearbox,Vars.world.tile(9,10).block());
+        assertEquals(0,MechanicalManager.instance.committedWork());
+        unit.remove();
+        System.out.println("native industrial loop 3600 steps ms="+(System.nanoTime()-start)/1e6+" work="+work);
     }
 }

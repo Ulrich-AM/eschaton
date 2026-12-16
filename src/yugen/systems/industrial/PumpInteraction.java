@@ -45,7 +45,7 @@ public final class PumpInteraction{
     private static boolean valid(Player p,PumpBuild b){
         if(p==null||b==null||!playing()||p.dead()||p.unit()==null||!p.unit().isValid()||
             !b.isValid()||Vars.world.build(b.pos())!=b||p.team()!=b.team||!b.enabled)return false;
-        return p.unit().within(b.x,b.y,b.range()*Vars.tilesize);
+        return p.unit().within(b.x,b.y,(float)(b.range()*Vars.tilesize));
     }
     public static void advance(double seconds){leases.advance(seconds,PumpInteraction::valid);}
     public static boolean active(PumpBuild b){return leases.active(b);}
