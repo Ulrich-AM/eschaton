@@ -103,6 +103,7 @@ public class NativeIndustrialTest{
         place(11,10,YugenBlocks.crudeDriveshaft);
         for(int x=12;x<=14;x++)for(int y=9;y<=11;y++)Vars.world.tile(x,y).setOverlay(Blocks.oreCopper);
         var drill=(CrankBuild)place(13,10,YugenBlocks.crudeCrankDrill);drill.onProximityUpdate();
+        var storage=place(15,10,Blocks.container);
         generator.items.add(Items.coal,10);
         assertNull(generator.liquids);assertNull(gear.liquids);assertNull(pump.liquids);
         IndustrialSimulation.step(1d/60);assertEquals(0,pump.chambers.get(0).quantity());
@@ -116,8 +117,9 @@ public class NativeIndustrialTest{
             if(i%9==0)assertTrue(PumpInteraction.renew(operator,pump,hold,i+1));
             IndustrialSimulation.step(1d/60);
             work+=MechanicalManager.instance.committedWork();
+            if(drill.items.total()>0)drill.dump(Items.copper);
         }
-        assertTrue(drill.items.total()>0,()->"production chain must mine ore: pump="+pump.chambers.get(0).quantity()+" water="+generator.chambers.get(0).quantity()+" steam="+generator.chambers.get(1).quantity()+" gear steam="+gear.chambers.get(0).quantity()+" gear result="+gear.result()+" drill progress="+drill.progress+" coal="+generator.items.get(Items.coal));
+        assertTrue(storage.items.get(Items.copper)>0,()->"production chain must mine ore: pump="+pump.chambers.get(0).quantity()+" water="+generator.chambers.get(0).quantity()+" steam="+generator.chambers.get(1).quantity()+" gear steam="+gear.chambers.get(0).quantity()+" gear result="+gear.result()+" drill progress="+drill.progress+" coal="+generator.items.get(Items.coal));
         assertTrue(work>0);assertTrue(generator.items.get(Items.coal)<10);
         var ledger=PressureManager.instance.ledger();
         var water=pump.chambers.get(0).definition.fluid(Liquids.water.name);
@@ -125,6 +127,13 @@ public class NativeIndustrialTest{
         assertTrue(ledger.injected().getOrDefault(water,0d)>0);
         assertTrue(ledger.injected().getOrDefault(steam,0d)>0);
         assertTrue(ledger.drained().getOrDefault(steam,0d)>0);
+        assertEquals(ledger.quantities(PressureManager.Reason.recipeSteam).get(steam),ledger.injected().get(steam));
+        assertEquals(ledger.quantities(PressureManager.Reason.gearboxSteam).get(steam),ledger.drained().get(steam));
+        double waterStored=pump.chambers.get(0).quantity()+generator.chambers.get(0).quantity()+((PressureBuild)Vars.world.build(5,10)).chamber.quantity();
+        assertEquals(ledger.injected().get(water)-ledger.drained().get(water),waterStored,1e-7);
+        double steamStored=generator.chambers.get(1).quantity()+gear.chambers.get(0).quantity()+((PressureBuild)Vars.world.build(8,10)).chamber.quantity();
+        assertEquals(ledger.injected().get(steam)-ledger.drained().get(steam),steamStored,1e-7);
+        assertEquals((10-generator.items.get(Items.coal))*100-generator.credit(),ledger.injected().get(steam),1e-7);
         PumpInteraction.end(operator,hold);
         IndustrialSimulation.step(1d/60);assertEquals(0,pump.actualRate());
         assertFalse(PumpInteraction.renew(operator,pump,hold,4000));
@@ -137,6 +146,6 @@ public class NativeIndustrialTest{
         assertNotSame(YugenBlocks.crudeGearbox,Vars.world.tile(9,10).block());
         assertEquals(0,MechanicalManager.instance.committedWork());
         unit.remove();
-        System.out.println("native industrial loop 3600 steps ms="+(System.nanoTime()-start)/1e6+" work="+work);
+        System.out.println("native industrial loop 3600 steps ms="+(System.nanoTime()-start)/1e6+" work="+work+" ore="+storage.items.get(Items.copper));
     }
 }

@@ -17,7 +17,7 @@ val sdkRoot: String? = System.getenv("ANDROID_HOME") ?: System.getenv("ANDROID_S
 val projectName = project.name
 
 repositories{
-    mavenCentral()
+    mavenCentral{ content{ excludeGroup("Anuken") } }
 
     //Downloads the dependencies JAR file from Mindustry releases; does not use any real repository. Surprisingly, this is the most reliable option.
     ivy{

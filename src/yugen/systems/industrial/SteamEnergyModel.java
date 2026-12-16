@@ -18,7 +18,12 @@ public record SteamEnergyModel(double quantity,double slope,double efficiency,do
         return efficiency*coefficient*slope*x*(quantity-x*.5);
     }
     public double budget(){return work(maximum());}
-    public double power(){return seconds==0?0:budget()/seconds;}
+    public double power(){
+        if(seconds==0)return 0;
+        double available=budget(),p=available/seconds;
+        if(!Double.isFinite(p))return 0;
+        return p*seconds>available?Math.nextDown(p):p;
+    }
     public double expenditure(double requested){
         if(!Double.isFinite(requested)||requested<0||requested>budget())throw new IllegalArgumentException("work budget");
         if(requested==0)return 0;

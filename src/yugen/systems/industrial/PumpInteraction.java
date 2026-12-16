@@ -21,6 +21,7 @@ public final class PumpInteraction{
     private static final String request="eschaton-pump-hold",reply="eschaton-pump-challenge";
     private static final PumpLeases<Player,PumpBuild> leases=new PumpLeases<>();
     private static final Map<Player,Long> packetTimes=new IdentityHashMap<>();
+    private static final Map<Player,Long> lastRequests=new IdentityHashMap<>();
     private static boolean installed;
     private static PumpBuild held;
     private static long localSequence,requestId,token,lastSend;
@@ -30,14 +31,14 @@ public final class PumpInteraction{
         if(installed)return;installed=true;
         Vars.netServer.addPacketHandler(request,PumpInteraction::receive);
         if(!Vars.headless)Vars.netClient.addPacketHandler(reply,PumpInteraction::challenge);
-        Events.on(PlayerLeave.class,e->{leases.remove(e.player);packetTimes.remove(e.player);});
+        Events.on(PlayerLeave.class,e->{leases.remove(e.player);packetTimes.remove(e.player);lastRequests.remove(e.player);});
         Events.on(WorldLoadBeginEvent.class,e->reset());Events.on(ResetEvent.class,e->reset());
         Events.run(Trigger.update,()->{
             if(!playing()){leases.clear();held=null;token=0;return;}
             if(held!=null){
                 if(Vars.headless||Vars.control.input.config.getSelected()!=held||pointer>=0&&!Core.input.isTouched(pointer)||!valid(Vars.player,held)){release(held);return;}
                 long now=System.nanoTime();
-                if(now-lastSend>=150000000L){lastSend=now;send(token==0?"s,"+held.pos()+","+requestId:"r,"+held.pos()+","+token+","+(++localSequence));}
+                if(token!=0&&now-lastSend>=150000000L){lastSend=now;send("r,"+held.pos()+","+token+","+(++localSequence));}
             }
         });
     }
@@ -50,7 +51,7 @@ public final class PumpInteraction{
     public static void advance(double seconds){leases.advance(seconds,PumpInteraction::valid);}
     public static boolean active(PumpBuild b){return leases.active(b);}
     public static void removed(PumpBuild b){leases.removeTarget(b);if(held==b){held=null;token=0;}}
-    private static void reset(){leases.clear();packetTimes.clear();held=null;token=0;}
+    private static void reset(){leases.clear();packetTimes.clear();lastRequests.clear();held=null;token=0;}
     private static void send(String data){
         if(Vars.net.client())Call.serverPacketReliable(request,data);else receive(Vars.player,data);
     }
@@ -77,7 +78,7 @@ public final class PumpInteraction{
     private static boolean permitted(Player p,PumpBuild b){
         return !Vars.net.client()&&valid(p,b)&&(!Vars.net.server()||(Units.canInteract(p,b)&&Vars.netServer.admins.allowAction(p,ActionType.configure,b.tile,action->action.config="eschaton-pump")));
     }
-    public static long begin(Player p,PumpBuild b){return permitted(p,b)?leases.offer(p,b,b.timeout()):0;}
+    public static long begin(Player p,PumpBuild b){return permitted(p,b)?leases.offer(p,b,Math.max(2,b.timeout())):0;}
     public static boolean renew(Player p,PumpBuild b,long challenge,long sequence){
         return permitted(p,b)&&leases.renew(p,b,challenge,sequence,b.timeout());
     }
@@ -93,7 +94,10 @@ public final class PumpInteraction{
             int pos=Integer.parseInt(a[1]);if(!(Vars.world.build(pos) instanceof PumpBuild b)||!valid(player,b))return;
             if(a[0].equals("s")&&a.length==3){
                 packetTimes.put(player,now);
+                long requestSequence=Long.parseLong(a[2]);
+                if(requestSequence<=lastRequests.getOrDefault(player,0L))return;
                 long challenge=begin(player,b);if(challenge==0)return;
+                lastRequests.put(player,requestSequence);
                 String answer=pos+","+Long.parseLong(a[2])+","+challenge;
                 if(player==Vars.player&&!Vars.headless)challenge(answer);
                 else if(player.con!=null)Call.clientPacketReliable(player.con,reply,answer);
