@@ -1,0 +1,34 @@
+package yugen.systems.industrial;
+
+public record SteamEnergyModel(double quantity,double slope,double efficiency,double coefficient,double minimumPressure,double intake,double seconds){
+    public SteamEnergyModel{
+        for(double v:new double[]{quantity,slope,efficiency,coefficient,minimumPressure,intake,seconds})
+            if(!Double.isFinite(v)||v<0)throw new IllegalArgumentException("steam energy");
+        if(slope<=0||coefficient<=0||efficiency>1||!Double.isFinite(efficiency*coefficient*slope*quantity*quantity))
+            throw new IllegalArgumentException("steam energy range");
+    }
+    public double maximum(){
+        return Math.max(0,Math.min(quantity,Math.min(intake*seconds,quantity-minimumPressure/slope)));
+    }
+    public double work(double x){
+        if(!Double.isFinite(x)||x<0||x>quantity)throw new IllegalArgumentException("extraction");
+        return efficiency*coefficient*slope*x*(quantity-x*.5);
+    }
+    public double budget(){return work(maximum());}
+    public double power(){return seconds==0?0:budget()/seconds;}
+    public double expenditure(double requested){
+        if(!Double.isFinite(requested)||requested<0||requested>budget())throw new IllegalArgumentException("work budget");
+        if(requested==0)return 0;
+        double c=efficiency*coefficient*slope;
+        double z=requested/c,disc=quantity*quantity-2*z;
+        if(c<=0||disc<0||!Double.isFinite(z))throw new IllegalArgumentException("inverse");
+        double x=2*z/(quantity+Math.sqrt(disc));
+        double next=quantity-x;
+        //round the debit upward by one storage ulp if needed to fund the work
+        if(work(quantity-next)<requested)next=Math.nextDown(next);
+        double actual=quantity-next;
+        if(actual<=0||actual>maximum()||next<0||slope*next<minimumPressure||work(actual)<requested)
+            throw new IllegalArgumentException("unrepresentable work");
+        return actual;
+    }
+}

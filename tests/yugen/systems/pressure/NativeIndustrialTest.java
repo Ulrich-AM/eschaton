@@ -36,7 +36,7 @@ public class NativeIndustrialTest{
                 Core.settings.setDataDirectory(dir);Vars.headless=true;Vars.net=new Net(null);Vars.tree=new FileTree();
                 Vars.init();
                 Vars.world=new World(){@Override public float getDarkness(int x,int y){return 0;}};
-                Vars.content.createBaseContent();YugenBlocks.load();
+                Vars.content.createBaseContent();yugen.content.YugenLiquids.load();YugenBlocks.load();
                 add(Vars.logic=new Logic());add(Vars.netServer=new NetServer());
                 Vars.content.init();IndustrialSimulation.install();
             }

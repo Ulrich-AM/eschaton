@@ -4,6 +4,7 @@ import mindustry.type.Category;
 import mindustry.type.ItemStack;
 import mindustry.content.Items;
 import mindustry.world.Block;
+import yugen.world.blocks.industrial.CrudeSteamGenerator;
 import yugen.world.blocks.fluid.PressureBlock;
 import mindustry.world.meta.BuildVisibility;
 import yugen.world.blocks.mechanical.MechanicalBlock;
@@ -11,9 +12,12 @@ import yugen.world.blocks.mechanical.CrudeCrankDrill;
 import yugen.world.blocks.mechanical.MechanicalBlock.Kind;
 
 public final class YugenBlocks{
-    public static Block crudeDriveshaft,crudeSplitter,crudeJunction,mechanicalTestSource,mechanicalTestConsumer,crudeCrankDrill,crudePipe,pressureTestSource,pressureTestSink;
+    public static Block crudeDriveshaft,crudeSplitter,crudeJunction,mechanicalTestSource,mechanicalTestConsumer,crudeCrankDrill,crudePipe,pressureTestSource,pressureTestSink,crudeSteamGenerator;
     private YugenBlocks(){}
     public static void load(){
+        crudeSteamGenerator=new CrudeSteamGenerator("crude-steam-generator"){{
+            health=250;alwaysUnlocked=true;requirements(Category.production,ItemStack.with(Items.copper,10));
+        }};
         crudePipe=pressure("crude-pipe",PressureBlock.Kind.pipe,false);
         pressureTestSource=pressure("pressure-test-source",PressureBlock.Kind.source,true);
         pressureTestSink=pressure("pressure-test-sink",PressureBlock.Kind.sink,true);
