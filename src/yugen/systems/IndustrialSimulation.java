@@ -6,13 +6,14 @@ import mindustry.Vars;
 import mindustry.game.EventType.Trigger;
 import yugen.systems.mechanical.MechanicalManager;
 import yugen.systems.pressure.PressureManager;
+import yugen.systems.industrial.PumpInteraction;
 
 public final class IndustrialSimulation{
     private static boolean installed;
     private IndustrialSimulation(){}
     public static void install(){
         if(installed)return;installed=true;
-        MechanicalManager.instance.install();PressureManager.instance.install();
+        MechanicalManager.instance.install();PressureManager.instance.install();PumpInteraction.install();
         Events.run(Trigger.afterGameUpdate,IndustrialSimulation::update);
     }
     private static void update(){
@@ -21,6 +22,7 @@ public final class IndustrialSimulation{
         int steps=Math.max(1,Math.min(16,(int)Math.ceil(Time.delta)));
         double seconds=Time.delta/60d/steps;
         for(int i=0;i<steps;i++){
+            PumpInteraction.advance(seconds);
             PressureManager.instance.prepare();
             MechanicalManager.instance.step(seconds);
             PressureManager.instance.step(seconds);

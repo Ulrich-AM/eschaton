@@ -4,7 +4,7 @@ import mindustry.type.Category;
 import mindustry.type.ItemStack;
 import mindustry.content.Items;
 import mindustry.world.Block;
-import yugen.world.blocks.industrial.CrudeSteamGenerator;
+import yugen.world.blocks.industrial.*;
 import yugen.world.blocks.fluid.PressureBlock;
 import mindustry.world.meta.BuildVisibility;
 import yugen.world.blocks.mechanical.MechanicalBlock;
@@ -12,9 +12,15 @@ import yugen.world.blocks.mechanical.CrudeCrankDrill;
 import yugen.world.blocks.mechanical.MechanicalBlock.Kind;
 
 public final class YugenBlocks{
-    public static Block crudeDriveshaft,crudeSplitter,crudeJunction,mechanicalTestSource,mechanicalTestConsumer,crudeCrankDrill,crudePipe,pressureTestSource,pressureTestSink,crudeSteamGenerator;
+    public static Block crudeDriveshaft,crudeSplitter,crudeJunction,mechanicalTestSource,mechanicalTestConsumer,crudeCrankDrill,crudePipe,pressureTestSource,pressureTestSink,crudeSteamGenerator,crudeManualPump,crudeGearbox;
     private YugenBlocks(){}
     public static void load(){
+        crudeManualPump=new CrudeManualPump("crude-manual-pump"){{
+            health=300;alwaysUnlocked=true;requirements(Category.liquid,ItemStack.with(Items.copper,10));
+        }};
+        crudeGearbox=new CrudeGearbox("crude-gearbox"){{
+            health=250;alwaysUnlocked=true;requirements(Category.production,ItemStack.with(Items.copper,10));
+        }};
         crudeSteamGenerator=new CrudeSteamGenerator("crude-steam-generator"){{
             health=250;alwaysUnlocked=true;requirements(Category.production,ItemStack.with(Items.copper,10));
         }};
@@ -34,6 +40,7 @@ public final class YugenBlocks{
     private static Block pressure(String name,PressureBlock.Kind kind,boolean test){
         PressureBlock b=new PressureBlock(name,kind);
         b.health=100;b.alwaysUnlocked=true;
+        if(kind==PressureBlock.Kind.pipe)b.resistance=.1;
         if(kind==PressureBlock.Kind.source){b.capacity=80;b.safePressure=4;b.rupturePressure=5;}
         b.requirements(Category.liquid,test?BuildVisibility.sandboxOnly:BuildVisibility.shown,test?ItemStack.with():ItemStack.with(Items.copper,1));
         return b;
