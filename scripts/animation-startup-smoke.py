@@ -27,7 +27,7 @@ with tempfile.TemporaryDirectory(prefix="yugen-smoke-") as temp:
             deadline = time.monotonic() + 100
             while time.monotonic() < deadline:
                 content = log.read_text(errors="replace")
-                if marker in content and "[Yugen] Registering mod content." in content:
+                if marker in content and "[Yugen] Registering mod content." in content and (mode == "server" or "ESCHATON INDUSTRIAL ATLAS PASSED" in content):
                     if "Error occurred loading mod content" in content or "Exception in thread" in content:
                         raise RuntimeError("mod load error")
                     print(content)

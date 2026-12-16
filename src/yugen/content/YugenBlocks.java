@@ -12,9 +12,12 @@ import yugen.world.blocks.mechanical.CrudeCrankDrill;
 import yugen.world.blocks.mechanical.MechanicalBlock.Kind;
 
 public final class YugenBlocks{
-    public static Block crudeDriveshaft,crudeSplitter,crudeJunction,mechanicalTestSource,mechanicalTestConsumer,crudeCrankDrill,crudePipe,pressureTestSource,pressureTestSink,crudeSteamGenerator,crudeManualPump,crudeGearbox;
+    public static Block crudeDriveshaft,crudeSplitter,crudeJunction,mechanicalTestSource,mechanicalTestConsumer,crudeCrankDrill,crudePipe,pressureTestSource,pressureTestSink,crudeSteamGenerator,crudeManualPump,crudeGearbox,crudeConveyor;
     private YugenBlocks(){}
     public static void load(){
+        crudeConveyor=new CrudeConveyor("crude-conveyor"){{
+            health=50;alwaysUnlocked=true;requirements(Category.distribution,ItemStack.with(Items.copper,1));
+        }};
         crudeManualPump=new CrudeManualPump("crude-manual-pump"){{
             health=300;alwaysUnlocked=true;requirements(Category.liquid,ItemStack.with(Items.copper,10));
         }};
@@ -47,7 +50,7 @@ public final class YugenBlocks{
     }
     private static Block create(String name,Kind kind,boolean test){
         MechanicalBlock b=new MechanicalBlock(name,kind);
-        b.health=100;b.alwaysUnlocked=true;b.generateIcons=false;
+        b.health=100;b.alwaysUnlocked=true;b.generateIcons=true;
         if(kind==Kind.shaft||kind==Kind.splitter||kind==Kind.junction)b.stressCoefficient=20;
         b.requirements(Category.distribution,test?BuildVisibility.sandboxOnly:BuildVisibility.shown,test?ItemStack.with():ItemStack.with(Items.copper,1));
         return b;

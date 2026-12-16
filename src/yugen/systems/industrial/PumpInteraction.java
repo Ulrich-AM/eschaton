@@ -8,6 +8,10 @@ package yugen.systems.industrial;
 
 import arc.Events;
 import arc.Core;
+import arc.input.InputProcessor;
+import arc.input.KeyCode;
+import mindustry.input.InputHandler;
+import arc.func.Boolp;
 import mindustry.Vars;
 import mindustry.entities.Units;
 import mindustry.game.EventType.*;
@@ -26,24 +30,48 @@ public final class PumpInteraction{
     private static PumpBuild held;
     private static long localSequence,requestId,token,lastSend;
     private static int pointer=-1;
+    private static final Boolp pumpLock=()->held!=null;
+    private static InputHandler lockOwner;
     private PumpInteraction(){}
     public static void install(){
         if(installed)return;installed=true;
         Vars.netServer.addPacketHandler(request,PumpInteraction::receive);
-        if(!Vars.headless)Vars.netClient.addPacketHandler(reply,PumpInteraction::challenge);
+        if(!Vars.headless){
+            Vars.netClient.addPacketHandler(reply,PumpInteraction::challenge);
+            Core.input.getInputMultiplexer().addProcessor(0,new InputProcessor(){
+                @Override public boolean touchDown(int x,int y,int pointer,KeyCode button){
+                    if(!playing()||Vars.control==null||Core.scene.hasMouse(x,y)||Vars.control.input.isPlacing()||
+                        Vars.control.input.isBreaking()||Vars.control.input.commandMode||Vars.control.input.locked()||
+                        !Vars.mobile&&button!=KeyCode.mouseLeft)return false;
+                    var pos=Core.input.mouseWorld(x,y);
+                    if(Vars.world.buildWorld(pos.x,pos.y) instanceof PumpBuild b&&valid(Vars.player,b)&&held==null){
+                        hold(b,pointer);Vars.player.shooting=false;Vars.player.unit().controlWeapons(false,false);return true;
+                    }
+                    return false;
+                }
+                @Override public boolean touchUp(int x,int y,int finger,KeyCode button){
+                    if(held!=null&&pointer==finger){release(held);return true;}return false;
+                }
+            });
+        }
         Events.on(PlayerLeave.class,e->{leases.remove(e.player);packetTimes.remove(e.player);lastRequests.remove(e.player);});
         Events.on(WorldLoadBeginEvent.class,e->reset());Events.on(ResetEvent.class,e->reset());
         Events.run(Trigger.update,()->{
             if(!playing()){leases.clear();held=null;token=0;return;}
             if(held!=null){
-                if(Vars.headless||Vars.control.input.config.getSelected()!=held||pointer>=0&&!Core.input.isTouched(pointer)||!valid(Vars.player,held)){release(held);return;}
+                if(Vars.control!=null&&lockOwner!=Vars.control.input){
+                    if(lockOwner!=null)lockOwner.inputLocks.remove(pumpLock,true);
+                    lockOwner=Vars.control.input;lockOwner.addLock(pumpLock);
+                }
+                if(Vars.headless||Vars.control==null||Vars.control.input.isPlacing()||Vars.control.input.isBreaking()||Vars.control.input.commandMode||Vars.control.input.inputLocks.contains(l->l!=pumpLock&&l.get())||Core.scene.hasDialog()||pointer>=0&&!Core.input.isTouched(pointer)||!valid(Vars.player,held)){release(held);return;}
+                Vars.player.shooting=false;Vars.player.unit().controlWeapons(false,false);
                 long now=System.nanoTime();
                 if(token!=0&&now-lastSend>=150000000L){lastSend=now;send("r,"+held.pos()+","+token+","+(++localSequence));}
             }
         });
     }
     private static boolean playing(){return Vars.state.isGame()&&!Vars.state.isPaused()&&!Vars.state.isEditor()&&!Vars.world.isGenerating();}
-    private static boolean valid(Player p,PumpBuild b){
+    public static boolean valid(Player p,PumpBuild b){
         if(p==null||b==null||!playing()||p.dead()||p.unit()==null||!p.unit().isValid()||
             !b.isValid()||Vars.world.build(b.pos())!=b||p.team()!=b.team||!b.enabled)return false;
         return p.unit().within(b.x,b.y,(float)(b.range()*Vars.tilesize));
@@ -57,7 +85,9 @@ public final class PumpInteraction{
     }
     public static void hold(PumpBuild b,int touchPointer){
         if(held!=null)release(held);
-        held=b;pointer=touchPointer;token=0;localSequence=0;requestId++;lastSend=System.nanoTime();
+        held=b;pointer=touchPointer;
+        if(Vars.control!=null&&lockOwner!=Vars.control.input){if(lockOwner!=null)lockOwner.inputLocks.remove(pumpLock,true);lockOwner=Vars.control.input;lockOwner.addLock(pumpLock);}
+        token=0;localSequence=0;requestId++;lastSend=System.nanoTime();
         send("s,"+b.pos()+","+requestId);
     }
     public static void release(PumpBuild b){

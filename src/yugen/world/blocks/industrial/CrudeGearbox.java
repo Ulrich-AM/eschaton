@@ -13,6 +13,7 @@ import mindustry.ui.Bar;
 import java.util.*;
 import yugen.content.YugenLiquids;
 import yugen.systems.industrial.SteamEnergyModel;
+import yugen.systems.industrial.IndustrialTelemetry;
 import yugen.systems.mechanical.*;
 import yugen.systems.mechanical.MechanicalTopology.*;
 import yugen.systems.pressure.*;
@@ -40,14 +41,8 @@ public class CrudeGearbox extends ChamberBlock{
     public double ratio(int index){return minGear+(maxGear-minGear)*index/gearSteps;}
     @Override public void setBars(){
         super.setBars();chamberBars(0,"Steam");
-        addBar("gear",(GearBuild b)->new Bar(()->"Gear: "+number(ratio(b.gear))+" | target RPM "+number(b.target()),()->Color.sky,()->(float)b.gear/gearSteps));
-        addBar("capacity",(GearBuild b)->new Bar(()->"Available torque: "+number(b.mechanicalCapability(0,1d/60).maxTorque()),()->Color.sky,()->(float)(b.mechanicalCapability(0,1d/60).maxTorque()/maxTorque)));
-        addBar("rpm",(GearBuild b)->new Bar(()->"RPM: "+number(b.result().rpm()),()->Color.sky,()->(float)Math.min(1,b.result().rpm()/referenceRPM)));
-        addBar("torque",(GearBuild b)->new Bar(()->"Torque: "+number(b.result().torque()),()->Color.sky,()->(float)Math.min(1,b.result().torque()/maxTorque)));
-        addBar("power",(GearBuild b)->new Bar(()->"Delivered power: "+number(b.result().power()),()->Color.sky,()->b.result().power()>0?1f:0f));
-        addBar("available-power",(GearBuild b)->new Bar(()->"Available power: "+number(b.mechanicalCapability(0,1d/60).power()),()->Color.sky,()->1f));
-        addBar("status",(GearBuild b)->new Bar(()->b.result().status().name(),()->Color.gray,()->b.result().rpm()>0?1f:0f));
-        addBar("steam-use",(GearBuild b)->new Bar(()->"Steam/s: "+number(b.actualRate),()->Color.sky,()->(float)Math.min(1,b.actualRate/intake)));
+        addBar("rpm",(GearBuild b)->new Bar(()->"RPM: "+number(IndustrialTelemetry.value(b,0,b.result().rpm())),()->Color.sky,()->IndustrialTelemetry.fraction(IndustrialTelemetry.value(b,0,b.result().rpm()),referenceRPM)));
+        addBar("torque",(GearBuild b)->new Bar(()->"Torque: "+number(IndustrialTelemetry.value(b,1,b.result().torque())),()->Color.sky,()->IndustrialTelemetry.fraction(IndustrialTelemetry.value(b,1,b.result().torque()),maxTorque)));
     }
     public class GearBuild extends ChamberBuild implements MechanicalProvider{
         public int gear=defaultGear;
@@ -88,14 +83,10 @@ public class CrudeGearbox extends ChamberBlock{
         }
         @Override public Object config(){return gear;}
         @Override public void buildConfiguration(Table table){
-            table.add("Target RPM").row();
-            var rpm=table.slider(0,gearSteps,1,gearSteps-gear,v->configure(gearSteps-Math.round(v))).width(170).get();
-            table.row();table.add("Nominal torque").row();
-            var torque=table.slider(0,gearSteps,1,gear,v->configure(Math.round(v))).width(170).get();
-            table.row();table.label(()->"RPM "+number(target())+" | torque "+number(referenceTorque*ratio(gear)));
-            //suppress change events when reflecting the authoritative canonical setting
-            rpm.update(()->{if(!rpm.isDragging()){rpm.setValue(gearSteps-gear,false);}});
-            torque.update(()->{if(!torque.isDragging()){torque.setValue(gear,false);}});
+            table.add("Gearing").row();
+            var slider=table.slider(0,gearSteps,1,gear,v->configure(Math.round(v))).width(170).get();
+            table.row();table.label(()->"Target RPM: "+number(target())+" | Nominal torque: "+number(referenceTorque*ratio(gear)));
+            slider.update(()->{if(!slider.isDragging())slider.setValue(gear,false);});
         }
         @Override public void write(Writes out){super.write(out);out.i(gear);}
         @Override public void read(Reads in,byte revision){super.read(in,revision);if(revision>=1){int g=in.i();if(g>=0&&g<=gearSteps)gear=g;}}

@@ -5,6 +5,12 @@
 package yugen.world.blocks.industrial;
 
 import arc.graphics.Color;
+import yugen.graphics.IndustrialVisuals;
+import yugen.systems.industrial.IndustrialTelemetry;
+import arc.graphics.g2d.TextureRegion;
+import arc.util.Eachable;
+import mindustry.entities.units.BuildPlan;
+
 import arc.util.io.Reads;
 import arc.util.io.Writes;
 import mindustry.Vars;
@@ -20,15 +26,30 @@ public abstract class ChamberBlock extends Block{
     protected List<PressureChamber.Definition> definitions=List.of();
     public ChamberBlock(String name){
         super(name);update=true;solid=true;rotate=true;canPickup=false;updateInUnits=false;canOverdrive=false;
-        hasLiquids=false;outputsLiquid=false;generateIcons=false;
+        hasLiquids=false;outputsLiquid=false;generateIcons=true;
+    }
+    @Override public void load(){super.load();IndustrialVisuals.load(this);}
+    @Override public void createIcons(mindustry.graphics.MultiPacker packer){super.createIcons(packer);IndustrialVisuals.compose(this,packer,true);}
+    @Override public void loadIcon(){super.loadIcon();IndustrialVisuals.icon(this);}
+    @Override public TextureRegion[] icons(){return IndustrialVisuals.icons(this,false);}
+    @Override public void drawPlanRegion(BuildPlan plan,Eachable<BuildPlan> list){
+        IndustrialVisuals.draw(this,plan.drawx(),plan.drawy(),plan.rotation,true);
+        drawPlanConfig(plan,list);
+    }
+    @Override public void setStats(){
+        super.setStats();
+        double total=0;for(var d:definitions)total+=d.capacity();
+        stats.add(mindustry.world.meta.Stat.liquidCapacity,(float)total,mindustry.world.meta.StatUnit.liquidUnits);
     }
     protected static Fluid fluid(Liquid liquid){return new Fluid(liquid.name,liquid.gas);}
-    protected static String number(double v){return String.format(Locale.ROOT,"%.2f",v);}
+    protected static String number(double v){return IndustrialVisuals.number(v);}
     protected void chamberBars(int index,String name){
-        addBar(name+"-quantity",(ChamberBuild b)->new Bar(()->name+": "+number(b.chambers.get(index).quantity()),()->Color.sky,()->(float)(b.chambers.get(index).quantity()/definitions.get(index).capacity())));
-        addBar(name+"-pressure",(ChamberBuild b)->new Bar(()->name+" pressure: "+number(b.chambers.get(index).pressure()),()->Color.sky,()->(float)Math.min(1,b.chambers.get(index).pressure()/definitions.get(index).rupture())));
+        addBar(name+"-quantity",(ChamberBuild b)->new Bar(()->name+": "+number(IndustrialTelemetry.quantity(b,index,b.chambers.get(index))),()->Color.sky,()->IndustrialTelemetry.fraction(IndustrialTelemetry.quantity(b,index,b.chambers.get(index)),definitions.get(index).capacity())));
+        addBar(name+"-pressure",(ChamberBuild b)->new Bar(()->name+" pressure: "+number(IndustrialTelemetry.pressure(b,index,b.chambers.get(index))),()->Color.sky,()->IndustrialTelemetry.fraction(IndustrialTelemetry.pressure(b,index,b.chambers.get(index)),definitions.get(index).rupture())));
     }
     public abstract class ChamberBuild extends Building implements PressureProvider{
+        @Override public void draw(){IndustrialVisuals.draw(this,true);}
+        @Override public void drawSelect(){super.drawSelect();IndustrialVisuals.ports(this);}
         public final List<PressureChamber> chambers=definitions.stream().map(PressureChamber::new).toList();
         @Override public List<PressureChamber> pressureChambers(){return chambers;}
         @Override public int pressureRotation(){return rotation;}
