@@ -21,6 +21,7 @@ public final class IndustrialSimulation{
         int steps=Math.max(1,Math.min(16,(int)Math.ceil(Time.delta)));
         double seconds=Time.delta/60d/steps;
         for(int i=0;i<steps;i++){
+            PressureManager.instance.prepare();
             MechanicalManager.instance.step(seconds);
             PressureManager.instance.step(seconds);
         }

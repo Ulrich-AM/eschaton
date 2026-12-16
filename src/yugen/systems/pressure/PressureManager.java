@@ -109,9 +109,13 @@ public final class PressureManager{
             removed(b);b.kill();
         }
     }
+    public void prepare(){
+        if(Vars.net.client())return;
+        reconcile();rupture();if(dirty)reconcile();
+    }
     public void step(double seconds){
         if(Vars.net.client()||!Double.isFinite(seconds)||seconds<=0)return;
-        reconcile();rupture();if(dirty)reconcile();
+        prepare();
         for(Owner o:owners.values())if(live(o.building()))((PressureProvider)o.building()).pressureProduction(seconds,ledger);
         rupture();if(dirty)reconcile();
         double remaining=seconds;
