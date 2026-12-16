@@ -1,0 +1,36 @@
+name: Publish ESCHATON industrial development build
+on:
+  push:
+    branches: [release/industrial-production-phase4-5]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Reference numerical checks
+        run: node scripts/phase0-numerical-checks.js
+      - name: Test and package desktop and Android
+        run: |
+          export PATH="$ANDROID_HOME/build-tools/34.0.0:$PATH"
+          chmod +x ./gradlew
+          ./gradlew --no-daemon test deploy
+          python3 scripts/verify-production-jar.py build/libs/yugenDesktop.jar build/libs/yugen.jar
+      - name: Dedicated server startup
+        run: |
+          curl -fsSL --retry 3 https://github.com/Anuken/Mindustry/releases/download/v160.8/server-release.jar -o "$RUNNER_TEMP/server.jar"
+          python3 scripts/animation-startup-smoke.py server "$RUNNER_TEMP/server.jar" build/libs/yugenDesktop.jar
+      - name: Desktop startup under virtual display
+        run: |
+          curl -fsSL --retry 3 https://github.com/Anuken/Mindustry/releases/download/v160.8/Mindustry.jar -o "$RUNNER_TEMP/client.jar"
+          python3 scripts/animation-startup-smoke.py client "$RUNNER_TEMP/client.jar" build/libs/yugenDesktop.jar
+      - name: Publish validated development release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v0.4.0-alpha.1-industrial build/libs/yugen.jar build/libs/yugenDesktop.jar --repo "$GITHUB_REPOSITORY" --target f663698a4dd531ebb4aabd26d8ac2b5b4abe71f1 --title "ESCHATON v0.4.0-alpha.1 | Industrial production" --notes "Combined Phase 4+5 development build. Pump, steam generator, steam fluid and adjustable gearbox. Preserves animation and temporary mechanical/pressure test blocks. No new artwork or final balance. Native headless tests and desktop/server startup required before publishing; interactive desktop/mobile and multiplayer verification remain outstanding." --prerelease
