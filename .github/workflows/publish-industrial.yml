@@ -15,12 +15,12 @@ jobs:
           java-version: '17'
       - name: Reference numerical checks
         run: node scripts/phase0-numerical-checks.js
-      - name: Test and package desktop and Android
+      - name: Test and package desktop
         run: |
           export PATH="$ANDROID_HOME/build-tools/34.0.0:$PATH"
           chmod +x ./gradlew
-          ./gradlew --no-daemon test deploy
-          python3 scripts/verify-production-jar.py build/libs/yugenDesktop.jar build/libs/yugen.jar
+          ./gradlew --no-daemon test jar
+          python3 scripts/verify-production-jar.py build/libs/yugenDesktop.jar
       - name: Dedicated server startup
         run: |
           curl -fsSL --retry 3 https://github.com/Anuken/Mindustry/releases/download/v160.8/server-release.jar -o "$RUNNER_TEMP/server.jar"
@@ -33,4 +33,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create v0.4.0-alpha.1-industrial build/libs/yugen.jar build/libs/yugenDesktop.jar --repo "$GITHUB_REPOSITORY" --target f663698a4dd531ebb4aabd26d8ac2b5b4abe71f1 --title "ESCHATON v0.4.0-alpha.1 | Industrial production" --notes "Combined Phase 4+5 development build. Pump, steam generator, steam fluid and adjustable gearbox. Preserves animation and temporary mechanical/pressure test blocks. No new artwork or final balance. Native headless tests and desktop/server startup required before publishing; interactive desktop/mobile and multiplayer verification remain outstanding." --prerelease
+          gh release create v0.4.0-alpha.1-industrial build/libs/yugenDesktop.jar --repo "$GITHUB_REPOSITORY" --target f663698a4dd531ebb4aabd26d8ac2b5b4abe71f1 --title "ESCHATON v0.4.0-alpha.1 | Industrial production" --notes "Combined Phase 4+5 development build. Pump, steam generator, steam fluid and adjustable gearbox. Preserves animation and temporary mechanical/pressure test blocks. No new artwork or final balance. Native headless tests and desktop/server startup required before publishing. Android build is checked separately; interactive desktop/mobile and multiplayer verification remain outstanding." --prerelease
+      - name: Android dex diagnostics and combined packaging
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          export PATH="$ANDROID_HOME/build-tools/34.0.0:$PATH"
+          d8 --version
+          ./gradlew --no-daemon deploy --info --stacktrace
+          python3 scripts/verify-production-jar.py build/libs/yugenDesktop.jar build/libs/yugen.jar
+          gh release upload v0.4.0-alpha.1-industrial build/libs/yugen.jar --clobber
