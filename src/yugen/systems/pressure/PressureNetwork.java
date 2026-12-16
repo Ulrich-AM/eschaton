@@ -134,7 +134,7 @@ public final class PressureNetwork{
         }
         for(var e:balance.entrySet())if(Math.abs(e.getValue())>tolerance.get(e.getKey()))return false;
         if(!live.getAsBoolean())return false;
-        for(int i=0;i<nodes.size();i++)if(delta[i]!=0)nodes.get(i).chamber().restore(choice[i],q[i]+delta[i]);
+        for(int i=0;i<nodes.size();i++)if(q[i]+delta[i]!=q[i])nodes.get(i).chamber().restore(choice[i],q[i]+delta[i]);
         for(double error:balance.values())roundoff+=Math.abs(error);
         return true;
     }

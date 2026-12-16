@@ -18,7 +18,8 @@ import mindustry.world.Block;
 import java.util.*;
 import yugen.systems.pressure.*;
 import yugen.systems.pressure.PressureChamber.*;
-import yugen.systems.mechanical.MechanicalTopology.*;
+import yugen.systems.mechanical.MechanicalTopology.Port;
+import yugen.systems.mechanical.MechanicalTopology.Direction;
 
 public class PressureBlock extends Block{
     public enum Kind{pipe,source,sink}

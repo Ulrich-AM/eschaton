@@ -67,10 +67,9 @@ public class CrudeCrankDrill extends Drill{
             Item ore=dominantItem;int count=dominantItems,stored=items.total();float previous=progress;
             double delay=getDrillTime(ore);
             if(!Double.isFinite(delay)||delay<=0||!Float.isFinite(previous)||previous<0)return null;
-            double total=previous+seconds*60*count*Math.min(1,result.rpm()/ratedRPM);
-            int free=itemCapacity-stored;
-            int produced=(int)Math.min(free,Math.floor(total/delay));
-            float next=produced==free?0:(float)Math.min(Math.nextDown((float)delay),Math.max(0,total-produced*delay));
+            DrillProgress planned=DrillProgress.plan(previous,delay,seconds,count,result.rpm(),ratedRPM,itemCapacity-stored);
+            int produced=planned.items();
+            float next=planned.progress();
             return new Plan(){
                 public boolean valid(){return ready()&&dominantItem==ore&&dominantItems==count&&items.total()==stored&&progress==previous;}
                 public void commit(){
