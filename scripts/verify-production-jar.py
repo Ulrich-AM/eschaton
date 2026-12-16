@@ -15,6 +15,10 @@ assert required, "No reusable animation classes found"
 for path in (root / "assets/animations").rglob("*.json"):
     required.add(path.relative_to(root / "assets").as_posix())
 required.add("mod.hjson")
+mechanical = root / "src/yugen/systems/mechanical"
+required.update("yugen/systems/mechanical/" + p.stem + ".class" for p in mechanical.glob("*.java"))
+if mechanical.exists():
+    required.add("yugen/world/blocks/mechanical/MechanicalBlock.class")
 fixture_names = {p.name for p in fixtures.glob("*.json")}
 test_classes = {p.stem for p in (root / "tests").rglob("*.java")}
 

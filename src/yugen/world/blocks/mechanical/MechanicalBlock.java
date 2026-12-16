@@ -1,6 +1,6 @@
 //--- STUFF ---
 //define configurable transmission content and native bars
-//(function definitions) construct immutable channel layouts
+//(function init) construct immutable channel layouts
 //(class MechanicalBuild) bridge native lifecycle to shared registry
 
 package yugen.world.blocks.mechanical;

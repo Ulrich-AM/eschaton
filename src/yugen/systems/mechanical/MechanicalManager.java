@@ -34,13 +34,16 @@ public final class MechanicalManager{
         Events.on(BuildTeamChangeEvent.class,e->changed(e.build));
         Events.run(Trigger.afterGameUpdate,this::update);
     }
-    public void reset(){owners.clear();pending.clear();topology.rebuild(List.of());epoch++;dirty=true;}
+    public void reset(){owners.clear();pending.clear();topology.rebuild(List.of());epoch++;dirty=true;rebuilds=0;}
     private void invalidate(){
         if(!dirty)for(Owner o:owners.values())for(Node n:o.nodes)n.invalidate();
         dirty=true;
     }
     public void changed(Building b){
-        if(b instanceof MechanicalProvider){pending.add(b);invalidate();}
+        if(b instanceof MechanicalProvider){
+            Owner o=b.tile==null?null:owners.get(b.pos());
+            if(o==null||o.building!=b||o.team!=b.team.id||o.rotation!=b.rotation){pending.add(b);invalidate();}
+        }
     }
     public void removed(Building b){
         pending.remove(b);Owner o=owners.get(b.pos());
