@@ -1,0 +1,17 @@
+---
+description: Mechanical, pressure, and industrial transaction contracts for ESCHATON simulation code
+globs: src/yugen/systems/**/*.java,src/yugen/world/blocks/**/*.java,tests/yugen/systems/**/*.java
+alwaysApply: false
+---
+
+# Industrial simulation
+
+The Phase 0 contract is `docs/mechanical-fluid-architecture.md`. Later phase notes and the current behavior summary are indexed in `docs/eschaton-developer-guide.md`. If those notes disagree with the Java under `src/yugen/systems`, the Java is the implementation.
+
+`IndustrialSimulation` is the only productive hook. It runs on `Trigger.afterGameUpdate` when the world is a playing, unpaused, non-editor host (`!Vars.net.client()`). Each outer step is at most 1 tick, with at most 16 steps per engine update.
+
+Mechanical networks are directed trees of logical channels. One source, no merges, no cycles. Shafts transmit and do not branch. Splitters share one RPM and sum downstream demand. Junction axes are separate channels on one health pool. Stress is spatial. `MechanicalSolver` is the operating-point implementation. Do not replace this with `PowerGraph`.
+
+`PressureChamber` owns quantity. `Liquid` is identity only. Pressure blocks keep `hasLiquids` false and reject native liquid transfer. Passive flow is a simultaneous bounded allocation. Pipe outlets leak through an accounted discharge. Rupture destroys the building and discards the stored quantity in the ledger.
+
+The host chain is manual water, then coal plus water to steam, then finite steam integral to mechanical work, then drill progress. `SteamEnergyModel` debits the steam that funds the committed work. Do not add a parallel `updateTile` crafter, a free efficiency multiplier, or a second drill progress increment. Gearbox steam spent in a substep was already in the chamber before that substep's pressure production. Native item dump of drill output waits until the next building update.

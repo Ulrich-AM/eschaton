@@ -1,0 +1,15 @@
+---
+description: Mindustry v160 engine facts for ESCHATON Java that calls native content, world, or entity APIs
+globs: src/**/*.java,tests/**/*.java
+alwaysApply: false
+---
+
+# Mindustry engine
+
+Compile against Mindustry v160. Runtime smoke uses the official v160.8 server. Java source and target are 17. Details and file paths are in `docs/mindustry-engine-guide.md`.
+
+`mindustry.gen.Building` and `mindustry.gen.Call` are generated. Read `core/src/mindustry/entities/comp` and `annotations/`, then confirm a signature with `javap` on the v160 dependency jar when the source is only a component fragment.
+
+Unpaused game order inside `Logic.update`: `Trigger.beforeGameUpdate`, `Time.update`, weather and rules, `Groups.powerGraph`, `Groups.build`, bullets, then `Trigger.afterGameUpdate`. `Trigger.update` also fires while paused. `Building.update` is final: expire `timeScale`, `updateConsumption`, then `updateTile`. `Time.delta` is ticks. `delta()` multiplies by `timeScale`. `edelta()` also multiplies by efficiency. The client clamps delta to about 4 ticks; the Arc default clamp is 3. Server sync runs in a listener registered after `Logic`.
+
+`LiquidModule`, `ItemModule`, and `PowerGraph` are separate native authorities. A custom fluid or mechanical transaction must not also let `GenericCrafter`, `ConsumeLiquid`, conduit flow, or `PowerGraph` mutate the same outcome. Clients do not authorize production. Persistent building state uses `write`/`read` with a revision. `writeSync`/`readSync` are the network snapshot path. Do not serialize graph objects or player leases.
