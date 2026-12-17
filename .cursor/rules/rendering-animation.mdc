@@ -1,0 +1,15 @@
+---
+description: Drawing, atlas, and animation constraints for ESCHATON graphics code
+globs: src/yugen/graphics/**/*.java,assets/animations/**,assets/sprites/**,tests/yugen/graphics/**/*.java
+alwaysApply: false
+---
+
+# Rendering and animation
+
+Drawing does not consume items, liquids, steam, torque, or drill progress. Read `docs/animation-phase1.md` and `docs/animation-phase2.md` before changing the animation runtime. Keep the classes under `src/yugen/graphics/animation/` even though no production block plays them. Do not restore the removed test hatch or test turret.
+
+Schema 1 and 2 JSON in `assets/animations/` is production. Fixtures under `tests/fixtures/animations/` stay out of the jar. Load mod JSON from the mod root, not `Core.files.internal`. Resolve atlas regions only when a client atlas exists. Headless startup must not require textures.
+
+World draw uses Mindustry units: `tilesize` 8, +X east, +Y north, rotation 0 facing east, `rotation * 90` degrees counterclockwise. Mod sprite names are prefixed with `yugen-` unless the file name already contains that prefix after a hyphen. `IndustrialVisuals` restores stroke and color after port overlays. `SpriteAnimationRenderer` restores color, mix color, and z. Match that when adding draw code.
+
+3D meshes, shaders, and a timeline editor are not in this runtime. Geometry for a future 3D path stays out of Java source, as described in `AGENTS.md`.

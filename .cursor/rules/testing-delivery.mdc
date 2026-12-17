@@ -1,0 +1,15 @@
+---
+description: How to compile, test, and package ESCHATON without changing its dependency pins
+globs: tests/**/*.java,build.gradle.kts,settings.gradle.kts,gradle/wrapper/**,.github/workflows/**,scripts/**
+alwaysApply: false
+---
+
+# Testing and delivery
+
+Use JDK 17. `./gradlew test jar` is the desktop baseline. `python3 scripts/verify-production-jar.py build/libs/yugenDesktop.jar` checks the desktop jar. `node scripts/phase0-numerical-checks.js` is the isolated numerical reference. `./gradlew deploy` also needs Android `d8` and produces `build/libs/yugen.jar`. Do not bump Mindustry, Arc, Gradle, or JUnit because a newer release exists.
+
+Native tests need `testRuntimeOnly` on the official v160 `server-release` jar. That jar supplies maps the dependency jar omits. Do not copy those assets into the mod jar. CI server and desktop smoke use Mindustry v160.8, which is a runtime target, not the compile pin.
+
+Animation regressions and the industrial tests both stay green after a simulation or rendering change. A passing compile is not a passing test run. Report the exact tasks that ran. Android packaging, a live desktop session, and a live multiplayer socket are separate from `test`.
+
+Do not publish a GitHub release or merge to `main` unless the developer asks. The release workflow uploads `yugen.jar` only after a published GitHub release.
