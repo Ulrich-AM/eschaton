@@ -1,0 +1,8 @@
+name: "yugen"
+displayName: "ESCHATON Mechanical Transportation Demo"
+author: "Ulrich-AM"
+main: "yugen.demo.MechanicalTransportationDemo"
+description: "Visual-only mechanical transportation demo."
+version: "0.4.0-mechanical-visual-demo.1"
+minGameVersion: "160.3"
+java: true
