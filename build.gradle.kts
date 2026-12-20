@@ -150,3 +150,12 @@ tasks.register<Jar>("deploy"){
         libs.get().file("${projectName}Android.jar").asFile.delete()
     }
 }
+
+tasks.register<Jar>("mechanicalDemoJar"){
+    dependsOn(tasks.jar)
+    archiveFileName.set("eschaton-mechanical-visual-demo.jar")
+    from(tasks.jar.map{ zipTree(it.archiveFile.get().asFile) }){
+        exclude("mod.hjson", "bundles/bundle.properties")
+    }
+    from("demo/mechanical-transportation")
+}

@@ -1,0 +1,49 @@
+name: Mechanical visual demo
+on:
+  push:
+    branches: ['demo/mechanical-transportation']
+  workflow_dispatch:
+jobs:
+  demo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Compile and run full regression suite
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon test mechanicalDemoJar
+      - name: Verify demo packaging
+        run: |
+          python3 - <<'PY'
+          import zipfile
+          with zipfile.ZipFile('build/libs/eschaton-mechanical-visual-demo.jar') as z:
+              names=set(z.namelist())
+              required={f'sprites/blocks/crude-driveshaft-{i}.png' for i in range(5)}
+              required|={f'sprites/blocks/crude-splitter-{i}.png' for i in range(4)}
+              required.add('sprites/blocks/crude-mechanical-junction.png')
+              assert required <= names, required-names
+              assert 'yugen.demo.MechanicalTransportationDemo' in z.read('mod.hjson').decode()
+              for name in required:
+                  assert z.read(name)==open('assets/'+name,'rb').read(), name
+          PY
+          python3 scripts/verify-production-jar.py build/libs/eschaton-mechanical-visual-demo.jar
+      - name: Dedicated server startup
+        run: |
+          curl -fsSL --retry 3 https://github.com/Anuken/Mindustry/releases/download/v160.8/server-release.jar -o "$RUNNER_TEMP/server.jar"
+          python3 scripts/mechanical-demo-smoke.py server "$RUNNER_TEMP/server.jar" build/libs/eschaton-mechanical-visual-demo.jar
+      - name: Desktop atlas startup
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb libgl1-mesa-dri
+          curl -fsSL --retry 3 https://github.com/Anuken/Mindustry/releases/download/v160.8/Mindustry.jar -o "$RUNNER_TEMP/client.jar"
+          python3 scripts/mechanical-demo-smoke.py client "$RUNNER_TEMP/client.jar" build/libs/eschaton-mechanical-visual-demo.jar
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: eschaton-mechanical-visual-demo
+          path: build/libs/eschaton-mechanical-visual-demo.jar
+          if-no-files-found: error
