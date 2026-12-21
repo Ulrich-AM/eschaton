@@ -2,6 +2,14 @@ package yugen.demo;
 
 import arc.Core;
 import arc.Events;
+import arc.files.Fi;
+import arc.graphics.PixmapIO;
+import arc.graphics.g2d.Draw;
+import arc.util.ScreenUtils;
+import mindustry.content.Blocks;
+import mindustry.game.EventType.Trigger;
+import mindustry.game.Team;
+import mindustry.world.blocks.environment.Floor;
 import arc.graphics.g2d.TextureRegion;
 import arc.util.Log;
 import arc.util.Time;
@@ -22,6 +30,7 @@ public class DriveshaftVisualDemo extends Mod{
     private AnimationController.Definition controller;
     private SpriteAnimationRenderer renderer;
     private ShaftBlock shaft;
+    private boolean smokeActive;
     @Override public void loadContent(){
         var root=Vars.mods.getMod(getClass()).root;
         var definition=Part3DAssetLoader.load(root.child("parts3d").child("driveshaft.json"));
@@ -49,8 +58,41 @@ public class DriveshaftVisualDemo extends Mod{
                 Math.abs(front.height-foreground.height*foreground.scl())>1e-5)
                 throw new IllegalStateException("foreground assembly size differs from native sprite size");
             Log.info("ESCHATON DRIVESHAFT ATLAS PASSED");
+            String capture=System.getProperty("eschaton.driveshaft.smoke");
+            if(capture!=null)Core.app.post(()->startVisualSmoke(capture));
         });
     }
+    //the opt-in ci path creates a real world with four native building orientations
+    private void startVisualSmoke(String capture){
+        Vars.logic.reset();
+        Vars.state.rules.waves=false;
+        Vars.state.rules.infiniteResources=true;
+        Vars.state.rules.damageExplosions=false;
+        Vars.world.loadGenerator(32,32,tiles->{
+            tiles.fill();
+            for(var tile:tiles)tile.setFloor((Floor)Blocks.stone);
+            tiles.get(16,12).setBlock(Blocks.coreShard,Team.sharded,0);
+            for(int i=0;i<4;i++)tiles.get(13+i*2,16).setBlock(shaft,Team.sharded,i);
+        });
+        Vars.logic.play();
+        Vars.player.set(16*8,16*8);
+        Core.camera.position.set(16*8,16*8);
+        var builds=new ShaftBlock.ShaftBuild[4];
+        for(int i=0;i<4;i++){
+            builds[i]=(ShaftBlock.ShaftBuild)Vars.world.tile(13+i*2,16).build;
+            if(builds[i].rotation!=i)throw new IllegalStateException("unexpected native building rotation");
+        }
+        smokeActive=true;
+        Events.run(Trigger.postDraw,()->{
+            if(!smokeActive||!Vars.state.isGame())return;
+            for(var build:builds)if(build.smokeDraws<5||build.animator.pose.rotation(0,AnimationProperty.rotationX)<35)return;
+            smokeActive=false;
+            var pix=ScreenUtils.getFrameBufferPixmap(0,0,Core.graphics.getWidth(),Core.graphics.getHeight(),true);
+            try{PixmapIO.writePng(new Fi(capture),pix);}finally{pix.dispose();}
+            Log.info("ESCHATON DRIVESHAFT WORLD DRAW PASSED");
+        });
+    }
+
     public class ShaftBlock extends Block{
         public ShaftBlock(String name){
             super(name);
@@ -65,13 +107,22 @@ public class DriveshaftVisualDemo extends Mod{
         @Override public TextureRegion[] icons(){return new TextureRegion[]{Core.atlas.find("yugen-driveshaft-preview")};}
         public class ShaftBuild extends Building{
             final AnimationController animator=new AnimationController(controller);
+            int smokeDraws;
             @Override public void updateTile(){
                 if(Vars.headless||Vars.state.isPaused())return;
                 animator.advance(Time.delta);
             }
             @Override public void draw(){
                 if(renderer==null||!renderer.ready()){super.draw();return;}
+                if(!smokeActive){renderer.draw(animator.pose,x,y,rotdeg(),Layer.block);return;}
+                int color=Float.floatToRawIntBits(Draw.getColorPacked()),mix=Float.floatToRawIntBits(Draw.getMixColorPacked());
+                float layer=Draw.z(),scale=Draw.scl;
+                double phase=animator.pose.rotation(0,AnimationProperty.rotationX);
                 renderer.draw(animator.pose,x,y,rotdeg(),Layer.block);
+                if(color!=Float.floatToRawIntBits(Draw.getColorPacked())||mix!=Float.floatToRawIntBits(Draw.getMixColorPacked())||
+                    layer!=Draw.z()||scale!=Draw.scl||phase!=animator.pose.rotation(0,AnimationProperty.rotationX))
+                    throw new IllegalStateException("mixed renderer changed draw state or advanced its clock");
+                smokeDraws++;
             }
         }
     }

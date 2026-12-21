@@ -168,7 +168,12 @@ class UnifiedAnimationTest{
         var in=new Reads(new DataInputStream(new ByteArrayInputStream(bytes.toByteArray())));
         var restored=AnimationController.read(def,in);assertEquals(12345,in.i());
         restored.advance(60);assertEquals(1000000000000.25,restored.pose.rotation(0,rotationX),0);assertTrue(restored.layer("spin").motion(0).external());
-        bytes.reset();out.i(4);out.i(1);out.i(6789);
+        bytes.reset();
+        var oldBytes=new ByteArrayOutputStream();var old=new Writes(new DataOutputStream(oldBytes));
+        old.i(1);old.str(def.id);old.str(def.assembly.id);old.i(0);old.str("");old.i(1);old.str("spin");
+        old.f(1);old.bool(true);old.str("");old.f(0);old.b(1);old.f(1);old.bool(false);
+        old.bool(false);old.i(1);old.d(180);old.d(0);old.f(180);old.f(180);old.bool(true);
+        byte[] payload=oldBytes.toByteArray();out.i(payload.length);out.b(payload);out.i(6789);
         in=new Reads(new DataInputStream(new ByteArrayInputStream(bytes.toByteArray())));
         var fallback=AnimationController.read(def,in);near(0,fallback.pose.rotation(0,rotationX));assertEquals(6789,in.i());
     }
@@ -180,8 +185,14 @@ class UnifiedAnimationTest{
     }
     @Test void representativeCpuWorkloads() throws Exception{
         var d=prism();var def=controller(driveshaft(d));var m=new Part3DMath();
+        Side[] sides=Side.values();
         for(int count:new int[]{100,500,1000,5000}){
-            var instances=new AnimationController[count];for(int i=0;i<count;i++)instances[i]=new AnimationController(def);
+            var instances=new AnimationController[count];
+            for(int i=0;i<count;i++){
+                instances[i]=new AnimationController(def);
+                instances[i].setExternalPhase("spin",0,(i*17)%360);
+                instances[i].resumeIntegrated("spin",0);
+            }
             for(int warm=0;warm<10;warm++)for(var c:instances)c.advance(1);
             long start=System.nanoTime();
             for(int round=0;round<20;round++)for(var c:instances)c.advance(1);
@@ -191,11 +202,23 @@ class UnifiedAnimationTest{
             for(int round=0;round<20;round++)for(var c:instances){
                 for(int row=0;row<3;row++)for(int col=0;col<4;col++)matrix[row*4+col]=c.pose.matrix(0,row,col);
                 assertTrue(m.transformAffine(d,matrix));
-                for(Side side:Side.values())if(m.visible(side))faces++;
+                for(Side side:sides)if(m.visible(side))faces++;
             }
             long geometry=System.nanoTime()-start;
-            System.out.printf(java.util.Locale.ROOT,"PARTS3D CPU %d instances: controller %.3f ms/frame, geometry %.3f ms/frame, %d visible faces/frame%n",
-                count,advance/20e6,geometry/20e6,faces/20);
+            var standalone=new Part3DInstance[count];
+            for(int i=0;i<count;i++){
+                standalone[i]=new Part3DInstance(d);
+                standalone[i].setRotationX(instances[i].pose.rotation(0,rotationX));
+            }
+            start=System.nanoTime();int standaloneFaces=0;
+            for(int round=0;round<20;round++)for(var part:standalone){
+                m.transform(part,0,0,0);
+                for(Side side:sides)if(m.visible(side))standaloneFaces++;
+            }
+            long oldGeometry=System.nanoTime()-start;
+            assertEquals(standaloneFaces,faces);
+            System.out.printf(java.util.Locale.ROOT,"PARTS3D CPU %d instances: controller %.3f ms/frame, affine geometry %.3f ms/frame, standalone geometry %.3f ms/frame, %d visible faces/frame%n",
+                count,advance/20e6,geometry/20e6,oldGeometry/20e6,faces/20);
         }
     }
 }
