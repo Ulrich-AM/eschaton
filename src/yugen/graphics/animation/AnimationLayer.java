@@ -42,7 +42,7 @@ public final class AnimationLayer{
             this.mask=mask.clone();this.initial=initial;this.progress=progress;this.motions=motions.clone();
             for(AnimationClip clip:clips){
                 if(!clip.assemblyId.equals(assembly.id) || this.clips.putIfAbsent(clip.id,clip)!=null) throw new IllegalArgumentException(id+": duplicate or incompatible clip "+clip.id);
-                for(int i=0;i<clip.trackCount();i++) if(clip.track(i).part>=assembly.size()) throw new IllegalArgumentException(id+": invalid track part");
+                for(int i=0;i<clip.trackCount();i++) if(clip.track(i).part>=assembly.size()||!assembly.part(clip.track(i).part).supports(clip.track(i).property)) throw new IllegalArgumentException(id+": invalid track part");
             }
             if(initial!=null) clip(initial);
             if(progress!=null && initial==null) throw new IllegalArgumentException(id+": progress layer requires a clip");

@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 3,
+  "type": "controller",
+  "id": "driveshaft-controller",
+  "assembly": "driveshaft-assembly",
+  "layers": [
+    {
+      "id": "spin",
+      "blend": "override",
+      "parts": [
+        "shaft"
+      ],
+      "properties": [
+        "rotationX"
+      ],
+      "sources": [
+        {
+          "part": "shaft",
+          "property": "rotationX",
+          "kind": "rotation",
+          "speed": 6,
+          "mapping": {
+            "parameter": "rpm",
+            "clamp": false
+          }
+        }
+      ]
+    }
+  ]
+}

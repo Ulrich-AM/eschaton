@@ -13,6 +13,8 @@ public final class Part3DMath{
     private final int[] sorted=new int[8],hull=new int[16];
     private final double[] nx=new double[8],ny=new double[8];
     private int hullSize;
+    private boolean reflected;
+    public boolean reflected(){return reflected;}
     public double x(int i){return x[i];}
     public double y(int i){return y[i];}
     public double z(int i){return z[i];}
@@ -24,6 +26,7 @@ public final class Part3DMath{
     public double edgeNormalY(int i){return ny[i];}
 
     public void transform(Part3DInstance p,double worldX,double worldY,double parentDegrees){
+        reflected=false;
         Vec r=p.rotation(),s=p.scale(),q=p.pivot(),t=p.position();
         double a=Math.toRadians(r.x()%360),b=Math.toRadians(r.y()%360);
         double c=Math.toRadians((r.z()+(p.inheritBuildingRotation()?parentDegrees:0))%360);
@@ -45,6 +48,44 @@ public final class Part3DMath{
         }
         facing[0]=m20;facing[1]=-m20;facing[2]=m21;facing[3]=-m21;facing[4]=m22;facing[5]=-m22;
         hullSize=0;
+    }
+
+    //the matrix maps geometry in world units to the resolved world affine transform
+    public boolean transformAffine(Part3DDefinition definition,float[] m){
+        if(m.length!=12)throw new IllegalArgumentException("expected 3x4 affine matrix");
+        hullSize=0;reflected=false;
+        java.util.Arrays.fill(facing,0);
+        for(float value:m)if(!Float.isFinite(value))return false;
+        double l0=Math.hypot(Math.hypot(m[0],m[4]),m[8]),
+            l1=Math.hypot(Math.hypot(m[1],m[5]),m[9]),
+            l2=Math.hypot(Math.hypot(m[2],m[6]),m[10]);
+        if(l0==0||l1==0||l2==0)return false;
+        double ax=m[0]/l0,ay=m[4]/l0,az=m[8]/l0,
+            bx=m[1]/l1,by=m[5]/l1,bz=m[9]/l1,
+            cx=m[2]/l2,cy=m[6]/l2,cz=m[10]/l2;
+        double nx=by*cz-bz*cy,ny=bz*cx-bx*cz,nz=bx*cy-by*cx;
+        double determinant=ax*nx+ay*ny+az*nz;
+        if(Math.abs(determinant)<1e-12)return false;
+        reflected=determinant<0;
+        double sign=reflected?-1:1;
+        //cofactor columns give inverse-transpose normals up to the common determinant
+        facing[0]=sign*nz/Math.hypot(Math.hypot(nx,ny),nz);
+        nx=cy*az-cz*ay;ny=cz*ax-cx*az;nz=cx*ay-cy*ax;
+        facing[2]=sign*nz/Math.hypot(Math.hypot(nx,ny),nz);
+        nx=ay*bz-az*by;ny=az*bx-ax*bz;nz=ax*by-ay*bx;
+        facing[4]=sign*nz/Math.hypot(Math.hypot(nx,ny),nz);
+        facing[1]=-facing[0];facing[3]=-facing[2];facing[5]=-facing[4];
+        double unit=1/definition.pixelsPerWorldUnit;
+        for(int i=0;i<8;i++){
+            Vec v=definition.vertex(i);
+            double vx=v.x()*unit,vy=v.y()*unit,vz=v.z()*unit;
+            x[i]=m[0]*vx+m[1]*vy+m[2]*vz+m[3];
+            y[i]=m[4]*vx+m[5]*vy+m[6]*vz+m[7];
+            z[i]=m[8]*vx+m[9]*vy+m[10]*vz+m[11];
+            if(!Double.isFinite(x[i])||!Double.isFinite(y[i])||!Double.isFinite(z[i])||
+                Math.abs(x[i])>Float.MAX_VALUE||Math.abs(y[i])>Float.MAX_VALUE)return false;
+        }
+        return true;
     }
 
     private double cross(int a,int b,int c){return (x[b]-x[a])*(y[c]-y[a])-(y[b]-y[a])*(x[c]-x[a]);}

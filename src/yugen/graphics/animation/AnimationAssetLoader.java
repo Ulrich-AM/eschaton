@@ -92,6 +92,7 @@ public final class AnimationAssetLoader{
                 raws.add(raw);
             }
 
+            Map<String,yugen.graphics.parts3d.Part3DDefinition> definitions=new HashMap<>();
             AnimationAssembly.Part[] parsed = new AnimationAssembly.Part[raws.size()];
             for(int i = 0; i < raws.size(); i++){
                 JsonValue raw = raws.get(i);
@@ -107,7 +108,7 @@ public final class AnimationAssetLoader{
                 if(spatial&&type.equals("prism")){
                     String reference=requiredString(raw,"definition",name);
                     if(!reference.matches("[A-Za-z0-9_-]+"))throw new IllegalArgumentException(name+": invalid prism reference");
-                    prism=resolver.apply(reference);
+                    prism=definitions.computeIfAbsent(reference,resolver);
                     if(prism==null||!reference.equals(prism.id))throw new IllegalArgumentException(name+": missing or mismatched prism "+reference);
                 }else if(!type.equals("sprite")){
                     throw new IllegalArgumentException(name + ": unsupported part kind " + type);
@@ -131,8 +132,14 @@ public final class AnimationAssetLoader{
                         if(!fields.isObject())throw new IllegalArgumentException(name+": properties must be an object");
                         for(JsonValue value:fields){
                             AnimationProperty p=AnimationProperty.parse(value.name);
-                            if(p.ordinal()<6||!value.isNumber()||(!spatial&&p.ordinal()>10)||(prism!=null&&p==AnimationProperty.textureBlend))throw new IllegalArgumentException(name+": invalid extra rest property "+value.name);
+                            if(p.ordinal()<6||!value.isNumber()||(!spatial&&p.spatial())||(prism!=null&&p==AnimationProperty.textureBlend))throw new IllegalArgumentException(name+": invalid extra rest property "+value.name);
                             rest[p.ordinal()]=value.asFloat();
+                        }
+                    }
+                    if(spatial){
+                        for(AnimationProperty p:AnimationProperty.values())if(p.spatial()&&raw.has(p.name())){
+                            if(raw.has("properties")&&raw.get("properties").has(p.name()))throw new IllegalArgumentException(name+": duplicate "+p);
+                            rest[p.ordinal()]=strictNumber(raw,p.name(),Float.NaN);
                         }
                     }
                     textureTarget=raw.getString("textureTarget",null);
@@ -146,7 +153,7 @@ public final class AnimationAssetLoader{
                     raw.getFloat("y",prism==null?0f:(float)(prism.position.y()/prism.pixelsPerWorldUnit)),
                     raw.getFloat("pivotX",prism==null?0f:(float)(prism.pivot.x()/prism.pixelsPerWorldUnit)),
                     raw.getFloat("pivotY",prism==null?0f:(float)(prism.pivot.y()/prism.pixelsPerWorldUnit)),
-                    raw.getFloat("rotation",prism==null?0f:(float)prism.rotation.z()),
+                    spatial&&raw.has("rotationZ")?rotationAlias(raw,name):raw.getFloat("rotation",prism==null?0f:(float)prism.rotation.z()),
                     raw.getFloat("scaleX",prism==null?1f:(float)prism.scale.x()),
                     raw.getFloat("scaleY",prism==null?1f:(float)prism.scale.y()),
                     raw.getFloat("opacity",prism==null?1f:(float)prism.opacity),
@@ -160,6 +167,11 @@ public final class AnimationAssetLoader{
         }catch(RuntimeException error){
             throw new IllegalArgumentException(filename + ": " + error.getMessage(), error);
         }
+    }
+
+    private static float rotationAlias(JsonValue raw,String id){
+        if(raw.has("rotation"))throw new IllegalArgumentException(id+": duplicate rotation and rotationZ");
+        return strictNumber(raw,"rotationZ",Float.NaN);
     }
 
     static AnimationCurve curve(JsonValue value,AnimationClip.Interpolation fallback){
@@ -218,19 +230,20 @@ public final class AnimationAssetLoader{
                     throw new IllegalArgumentException(partId + "." + property + ": key count must be 1 to 512");
                 }
 
-                float[] frames = new float[keys.size], values = new float[keys.size];
+                float[] frames = new float[keys.size];
+                double[] values = new double[keys.size];
                 int k = 0;
                 for(JsonValue key : keys){
                     if(!key.isArray() || key.size != 2 || !key.get(0).isNumber() || !key.get(1).isNumber()){
                         throw new IllegalArgumentException(partId + "." + property + ": key must be [frame,value]");
                     }
                     frames[k] = key.get(0).asFloat();
-                    values[k] = key.get(1).asFloat();
+                    values[k] = property.angular()&&root.getInt("schemaVersion")==3?key.get(1).asDouble():key.get(1).asFloat();
                     k++;
                 }
 
                 boolean extended=root.getInt("schemaVersion")>=2;
-                if(!assembly.part(part).supports(property)||(root.getInt("schemaVersion")<3&&property.ordinal()>10))throw new IllegalArgumentException("unsupported track property "+property);
+                if(!assembly.part(part).supports(property)||(root.getInt("schemaVersion")<3&&property.spatial()))throw new IllegalArgumentException("unsupported track property "+property);
                 if(!extended && (track.has("segments") || track.has("rotationMode") || interpolation.ordinal()>2 || property.ordinal()>5)){
                     throw new IllegalArgumentException("extended track requires schemaVersion 2");
                 }

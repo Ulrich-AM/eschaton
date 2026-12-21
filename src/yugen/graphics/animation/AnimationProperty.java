@@ -64,6 +64,7 @@ public final class AnimationProperty{
         return p;
     }
 
+    public boolean spatial(){return this==z||this==rotationX||this==rotationY||this==scaleZ||this==layerOffset;}
     public boolean angular(){return this==rotation||this==rotationX||this==rotationY;}
     public int ordinal(){return ordinal;}
     public String name(){return name;}

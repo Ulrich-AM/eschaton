@@ -16,20 +16,31 @@ import mindustry.type.Category;
 import mindustry.type.ItemStack;
 import mindustry.world.Block;
 import yugen.graphics.parts3d.*;
+import yugen.graphics.animation.*;
 
 public class DriveshaftVisualDemo extends Mod{
-    private Part3DDefinition definition;
-    private Part3DRenderer renderer;
+    private AnimationAssembly assembly;
+    private AnimationController.Definition controller;
+    private SpriteAnimationRenderer renderer;
     private ShaftBlock shaft;
     @Override public void loadContent(){
-        definition=Part3DAssetLoader.load(Vars.mods.getMod(getClass()).root.child("parts3d").child("driveshaft.json"));
-        renderer=new Part3DRenderer(definition);
+        var root=Vars.mods.getMod(getClass()).root;
+        var definition=Part3DAssetLoader.load(root.child("parts3d").child("driveshaft.json"));
+        assembly=AnimationAssetLoader.parseAssembly(root.child("animations").child("driveshaft.assembly.json").readString(),
+            "driveshaft.assembly.json",id->id.equals(definition.id)?definition:null);
+        controller=ControllerAssetLoader.parse(root.child("animations").child("driveshaft.controller.json").readString(),
+            "driveshaft.controller.json",assembly,new AnimationParameters.Definition(new String[]{"rpm"},new float[]{30}),
+            name->root.child("animations").child(name).readString());
+        var diagnostic=new AnimationController(controller);
+        diagnostic.advance(60);
+        if(Math.abs(diagnostic.pose.rotation(assembly.index("shaft"),AnimationProperty.rotationX)-180)>1e-5)
+            throw new IllegalStateException("unified driveshaft rotation validation failed");
         shaft=new ShaftBlock("driveshaft-visual");
     }
     @Override public void init(){
         Log.info("ESCHATON DRIVESHAFT STRUCTURE PASSED");
         if(!Vars.headless)Events.on(ClientLoadEvent.class,e->{
-            renderer.prepare();
+            renderer=new SpriteAnimationRenderer(assembly);
             shaft.foreground=Core.atlas.find("yugen-driveshaft-0");
             var preview=Core.atlas.find("yugen-driveshaft-preview");
             if(!shaft.foreground.found()||!preview.found()||shaft.foreground.width!=32||shaft.foreground.height!=32)
@@ -51,22 +62,14 @@ public class DriveshaftVisualDemo extends Mod{
         @Override public void loadIcon(){super.loadIcon();fullIcon=uiIcon=Core.atlas.find("yugen-driveshaft-preview");}
         @Override public TextureRegion[] icons(){return new TextureRegion[]{Core.atlas.find("yugen-driveshaft-preview")};}
         public class ShaftBuild extends Building{
-            final Part3DInstance part=new Part3DInstance(definition);
-            final Part3DRotor rotor=new Part3DRotor(0);
-            public ShaftBuild(){rotor.setRpm(30);}
+            final AnimationController animator=new AnimationController(controller);
             @Override public void updateTile(){
-                if(Vars.headless)return;
-                rotor.advance(Time.delta,Vars.state.isPaused());
-                part.setRotationX(rotor.angle());
+                if(Vars.headless||Vars.state.isPaused())return;
+                animator.advance(Time.delta);
             }
             @Override public void draw(){
-                if(!renderer.ready()||foreground==null){super.draw();return;}
-                renderer.draw(part,x,y,rotdeg(),Layer.block);
-                float z=Draw.z();
-                try{
-                    Draw.z(Layer.block+.02f);
-                    Draw.rect(foreground,x,y,rotdeg());
-                }finally{Draw.z(z);}
+                if(renderer==null||!renderer.ready()){super.draw();return;}
+                renderer.draw(animator.pose,x,y,rotdeg(),Layer.block);
             }
         }
     }

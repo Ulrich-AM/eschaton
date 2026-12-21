@@ -41,8 +41,8 @@ public final class AnimationAssembly{
             if(textureTarget!=null&&textureTarget.trim().isEmpty())throw new IllegalArgumentException(id+": empty texture target");
             if(restValues!=null){
                 AnimationProperty[] properties=AnimationProperty.freeze();
-                if(restValues.length!=properties.length)throw new IllegalArgumentException(id+": invalid rest channels");
-                for(int i=6;i<properties.length;i++)properties[i].validate(restValues[i]);
+                if(restValues.length!=properties.length&&restValues.length!=11)throw new IllegalArgumentException(id+": invalid rest channels");
+                for(int i=6;i<restValues.length;i++)properties[i].validate(restValues[i]);
             }
             this.id = id;
             this.sprite = sprite;
@@ -81,7 +81,7 @@ public final class AnimationAssembly{
             if(property==AnimationProperty.scaleX)return scaleX;
             if(property==AnimationProperty.scaleY)return scaleY;
             if(property==AnimationProperty.opacity)return opacity;
-            return restValues==null ? property.defaultValue : restValues[property.ordinal()];
+            return restValues==null||property.ordinal()>=restValues.length ? property.defaultValue : restValues[property.ordinal()];
         }
     }
 

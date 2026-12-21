@@ -33,7 +33,7 @@ For each inferred axis, the loader checks the two opposite edges on each of the 
 
 The first validated measurement is retained; incompatible measurements are never averaged. An explicit dimension bypasses inference for that axis, without changing UVs; other omitted axes still require valid measurements. Fully manual definitions retain their previous behavior, including nonrectangular UV mappings.
 
-Example: fully automatic geometry is {"type":"rectangularPrism"}; a length override is {"type":"rectangularPrism","length":28}. A 32 px cube resolves to 8 world units per axis; a 16 px cube resolves to 4. The rotating driveshaft demo uses six 16 x 16 mapped faces and therefore resolves to 16 x 16 x 16 authoring pixels regardless of its 32 x 16 texture canvas. The resolved Vec is stored in the existing immutable definition, not recomputed at draw time.
+Example: fully automatic geometry is {"type":"rectangularPrism"}; a length override is {"type":"rectangularPrism","length":28}. A 32 px cube resolves to 8 world units per axis; a 16 px cube resolves to 4. The rotating driveshaft demo intentionally overrides all three dimensions to 28 authoring pixels despite using 16 x 16 mapped faces; omitting those overrides would infer 16 x 16 x 16 pixels. The resolved Vec is stored in the existing immutable definition, not recomputed at draw time.
 
 ## Runtime
 
@@ -41,7 +41,7 @@ Part3DDefinition stores immutable geometry, face mapping and defaults. Part3DAss
 
 Create one Part3DRenderer per shared definition; call prepare() after final atlas installation (e.g. ClientLoadEvent). Explicitly prepare again if atlas identity changes; stale renderers skip drawing rather than repeatedly logging errors. draw(instance,worldX,worldY,parentDegrees,baseLayer) submits faces at baseLayer + layerOffset; outline uses a monotone-chain convex hull with duplicate removal, outward edge strips and bounded bevel joins. Thickness is authoring pixels. Camera-facing brightness is 1 - strength * (1-clamp(dot,0,1))^falloff, disabled by default in example. RGB multiplied, alpha retained. Packed color, mix color and layer restored; blending and scale untouched. Serial non-reentrant scratch buffers are reused.
 
-Part3DRotor advances RPM * ticks / 10 degrees; bounded double phase, signed speed, pause, stop and restart. Call from update, not draw. No mechanical telemetry or timeline changes. Runtime setters currently allocate immutable vectors when changed; renderer itself does not allocate per face. Native building culling applies, callers must enlarge clipSize for overhanging parts.
+Part3DRotor advances RPM * ticks / 10 degrees; bounded double phase, signed speed, pause, stop and restart. Call from update, not draw. No mechanical telemetry. Mixed assemblies may now use the unified animator instead; see animation-parts3d-integration.md. Runtime setters currently allocate immutable vectors when changed; renderer itself does not allocate per face. Native building culling applies, callers must enlarge clipSize for overhanging parts.
 
 ## Demonstration
 

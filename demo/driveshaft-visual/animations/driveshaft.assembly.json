@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 3,
+  "type": "assembly",
+  "id": "driveshaft-assembly",
+  "parts": [
+    {
+      "id": "shaft",
+      "kind": "prism",
+      "definition": "driveshaft-prism",
+      "drawOrder": 0
+    },
+    {
+      "id": "foreground",
+      "kind": "sprite",
+      "sprite": "yugen-driveshaft-0",
+      "width": 8,
+      "height": 8,
+      "drawOrder": 1,
+      "layerOffset": 0.02
+    }
+  ]
+}
