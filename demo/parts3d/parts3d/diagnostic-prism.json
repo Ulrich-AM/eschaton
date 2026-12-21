@@ -1,0 +1,177 @@
+{
+  "version": 1,
+  "id": "diagnostic-prism",
+  "texture": "yugen-crude-driveshaft-0",
+  "pixelsPerWorldUnit": 4,
+  "geometry": {
+    "type": "rectangularPrism",
+    "length": 24,
+    "width": 6,
+    "height": 6
+  },
+  "transform": {
+    "position": [
+      0,
+      0,
+      0
+    ],
+    "rotation": [
+      0,
+      0,
+      0
+    ],
+    "pivot": [
+      0,
+      0,
+      0
+    ],
+    "scale": [
+      1,
+      1,
+      1
+    ],
+    "inheritBuildingRotation": true
+  },
+  "render": {
+    "layerOffset": 0.02,
+    "opacity": 1,
+    "outline": {
+      "enabled": true,
+      "color": "343941",
+      "thickness": 1
+    },
+    "shading": {
+      "enabled": false,
+      "strength": 0.5,
+      "falloff": 1
+    }
+  },
+  "faces": {
+    "positiveX": {
+      "texture": "yugen-crude-driveshaft-0",
+      "uv": [
+        [
+          0,
+          0
+        ],
+        [
+          32,
+          0
+        ],
+        [
+          32,
+          32
+        ],
+        [
+          0,
+          32
+        ]
+      ]
+    },
+    "negativeX": {
+      "texture": "yugen-crude-driveshaft-1",
+      "uv": [
+        [
+          0,
+          0
+        ],
+        [
+          32,
+          0
+        ],
+        [
+          32,
+          32
+        ],
+        [
+          0,
+          32
+        ]
+      ]
+    },
+    "positiveY": {
+      "texture": "yugen-crude-driveshaft-2",
+      "uv": [
+        [
+          0,
+          0
+        ],
+        [
+          32,
+          0
+        ],
+        [
+          32,
+          32
+        ],
+        [
+          0,
+          32
+        ]
+      ]
+    },
+    "negativeY": {
+      "texture": "yugen-crude-driveshaft-3",
+      "uv": [
+        [
+          0,
+          0
+        ],
+        [
+          32,
+          0
+        ],
+        [
+          32,
+          32
+        ],
+        [
+          0,
+          32
+        ]
+      ]
+    },
+    "positiveZ": {
+      "texture": "yugen-crude-driveshaft-4",
+      "uv": [
+        [
+          0,
+          0
+        ],
+        [
+          32,
+          0
+        ],
+        [
+          32,
+          32
+        ],
+        [
+          0,
+          32
+        ]
+      ]
+    },
+    "negativeZ": {
+      "texture": "yugen-crude-splitter-0",
+      "uv": [
+        [
+          0,
+          0
+        ],
+        [
+          32,
+          0
+        ],
+        [
+          32,
+          32
+        ],
+        [
+          0,
+          32
+        ]
+      ]
+    }
+  }
+}

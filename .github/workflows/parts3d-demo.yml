@@ -1,0 +1,44 @@
+name: Procedural 3D demo
+on:
+  push:
+    branches: ['feature/procedural-parts3d-phase1']
+  workflow_dispatch:
+jobs:
+  demo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Compile and regressions
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon test parts3dDemoJar
+      - name: Verify isolated packaging
+        run: |
+          python3 - <<'PY'
+          import zipfile
+          with zipfile.ZipFile('build/libs/yugenDesktop.jar') as p, zipfile.ZipFile('build/libs/eschaton-parts3d-demo.jar') as d:
+              assert 'yugen/graphics/parts3d/Part3DRenderer.class' in p.namelist()
+              assert 'yugen/demo/Parts3DDemo.class' not in p.namelist()
+              assert 'parts3d/diagnostic-prism.json' not in p.namelist()
+              assert 'yugen/demo/Parts3DDemo.class' in d.namelist()
+              assert 'parts3d/diagnostic-prism.json' in d.namelist()
+          PY
+      - name: Server startup
+        run: |
+          curl -fsSL --retry 3 https://github.com/Anuken/Mindustry/releases/download/v160.8/server-release.jar -o "$RUNNER_TEMP/server.jar"
+          python3 scripts/parts3d-smoke.py server "$RUNNER_TEMP/server.jar" build/libs/eschaton-parts3d-demo.jar
+      - name: Client atlas startup
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb libgl1-mesa-dri
+          curl -fsSL --retry 3 https://github.com/Anuken/Mindustry/releases/download/v160.8/Mindustry.jar -o "$RUNNER_TEMP/client.jar"
+          python3 scripts/parts3d-smoke.py client "$RUNNER_TEMP/client.jar" build/libs/eschaton-parts3d-demo.jar
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: eschaton-parts3d-demo
+          path: build/libs/eschaton-parts3d-demo.jar
