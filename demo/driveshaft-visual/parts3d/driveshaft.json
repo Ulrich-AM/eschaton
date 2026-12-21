@@ -2,12 +2,8 @@
   "version": 1,
   "id": "driveshaft-prism",
   "texture": "yugen-driveshaft-0-part",
-  "pixelsPerWorldUnit": 4,
   "geometry": {
-    "type": "rectangularPrism",
-    "length": 14,
-    "width": 14,
-    "height": 14
+    "type": "rectangularPrism"
   },
   "transform": {
     "position": [

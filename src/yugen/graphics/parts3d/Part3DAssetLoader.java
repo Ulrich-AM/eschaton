@@ -1,3 +1,7 @@
+//--- STUFF ---
+//parse and validate versioned asset fields and face mappings
+//resolve optional geometry dimensions from uv edges before creating the definition
+
 package yugen.graphics.parts3d;
 
 import arc.files.Fi;
@@ -52,8 +56,12 @@ public final class Part3DAssetLoader{
                 }
                 faces.add(new Face(face.has("texture")?string(face,"texture"):texture,points));
             }
-            return new Part3DDefinition(id,number(root,"pixelsPerWorldUnit"),
-                new Vec(number(g,"length"),number(g,"width"),number(g,"height")),vector(t,"position"),
+            Vec dimensions=Part3DDimensions.resolve(faces,
+                g.has("length")?number(g,"length"):null,
+                g.has("width")?number(g,"width"):null,
+                g.has("height")?number(g,"height"):null);
+            return new Part3DDefinition(id,root.has("pixelsPerWorldUnit")?number(root,"pixelsPerWorldUnit"):4,
+                dimensions,vector(t,"position"),
                 vector(t,"rotation"),vector(t,"pivot"),vector(t,"scale"),bool(t,"inheritBuildingRotation"),
                 number(r,"layerOffset"),number(r,"opacity"),new Outline(bool(o,"enabled"),color(string(o,"color")),number(o,"thickness")),
                 new Shading(bool(s,"enabled"),number(s,"strength"),number(s,"falloff")),faces);
