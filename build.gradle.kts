@@ -176,3 +176,19 @@ tasks.register<Jar>("parts3dDemoJar"){
     from(parts3dDemo.output)
     from("demo/parts3d")
 }
+
+
+val driveshaftVisualDemo by sourceSets.creating{
+    java.setSrcDirs(listOf("demo/driveshaft-visual-java"))
+    compileClasspath += sourceSets.main.get().output + configurations.compileClasspath.get()
+    runtimeClasspath += output + compileClasspath
+}
+tasks.register<Jar>("driveshaftVisualDemoJar"){
+    dependsOn(tasks.jar,driveshaftVisualDemo.classesTaskName)
+    archiveFileName.set("eschaton-driveshaft-visual-demo.jar")
+    from(tasks.jar.map{zipTree(it.archiveFile.get().asFile)}){
+        exclude("mod.hjson","bundles/bundle.properties")
+    }
+    from(driveshaftVisualDemo.output)
+    from("demo/driveshaft-visual")
+}

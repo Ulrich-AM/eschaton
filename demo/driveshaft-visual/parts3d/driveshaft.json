@@ -1,0 +1,171 @@
+{
+  "version": 1,
+  "id": "driveshaft-prism",
+  "texture": "yugen-driveshaft-0-part",
+  "pixelsPerWorldUnit": 4,
+  "geometry": {
+    "type": "rectangularPrism",
+    "length": 28,
+    "width": 28,
+    "height": 28
+  },
+  "transform": {
+    "position": [
+      0,
+      0,
+      0
+    ],
+    "rotation": [
+      0,
+      0,
+      0
+    ],
+    "pivot": [
+      0,
+      0,
+      0
+    ],
+    "scale": [
+      1,
+      1,
+      1
+    ],
+    "inheritBuildingRotation": true
+  },
+  "render": {
+    "layerOffset": 0.01,
+    "opacity": 1,
+    "outline": {
+      "enabled": false,
+      "color": "343941",
+      "thickness": 0
+    },
+    "shading": {
+      "enabled": true,
+      "strength": 0.5,
+      "falloff": 1
+    }
+  },
+  "faces": {
+    "positiveX": {
+      "uv": [
+        [
+          0,
+          16
+        ],
+        [
+          16,
+          16
+        ],
+        [
+          16,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ]
+    },
+    "negativeX": {
+      "uv": [
+        [
+          16,
+          16
+        ],
+        [
+          16,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          16
+        ]
+      ]
+    },
+    "positiveY": {
+      "uv": [
+        [
+          16,
+          0
+        ],
+        [
+          16,
+          16
+        ],
+        [
+          32,
+          16
+        ],
+        [
+          32,
+          0
+        ]
+      ]
+    },
+    "negativeY": {
+      "uv": [
+        [
+          16,
+          16
+        ],
+        [
+          32,
+          16
+        ],
+        [
+          32,
+          0
+        ],
+        [
+          16,
+          0
+        ]
+      ]
+    },
+    "positiveZ": {
+      "uv": [
+        [
+          16,
+          16
+        ],
+        [
+          32,
+          16
+        ],
+        [
+          32,
+          0
+        ],
+        [
+          16,
+          0
+        ]
+      ]
+    },
+    "negativeZ": {
+      "uv": [
+        [
+          16,
+          0
+        ],
+        [
+          16,
+          16
+        ],
+        [
+          32,
+          16
+        ],
+        [
+          32,
+          0
+        ]
+      ]
+    }
+  }
+}

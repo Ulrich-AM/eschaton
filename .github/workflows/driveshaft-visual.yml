@@ -1,0 +1,48 @@
+name: Rotating driveshaft visual demo
+on:
+  push:
+    branches: ['demo/rotating-driveshaft']
+  workflow_dispatch:
+jobs:
+  demo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Compile and regressions
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon test driveshaftVisualDemoJar
+      - name: Verify original textures and isolation
+        run: |
+          python3 - <<'PY'
+          import zipfile,struct
+          with zipfile.ZipFile('build/libs/yugenDesktop.jar') as p, zipfile.ZipFile('build/libs/eschaton-driveshaft-visual-demo.jar') as d:
+              for n,w,h in [('driveshaft-preview',32,32),('driveshaft-0',32,32),('driveshaft-0-part',32,16)]:
+                  path='sprites/blocks/'+n+'.png'
+                  raw=d.read(path)
+                  assert raw==open('assets/'+path,'rb').read()
+                  assert struct.unpack('>II',raw[16:24])==(w,h)
+              assert 'yugen/demo/DriveshaftVisualDemo.class' not in p.namelist()
+              assert 'parts3d/driveshaft.json' not in p.namelist()
+              assert 'yugen/demo/DriveshaftVisualDemo.class' in d.namelist()
+              assert 'parts3d/driveshaft.json' in d.namelist()
+          PY
+      - name: Server startup
+        run: |
+          curl -fsSL --retry 3 https://github.com/Anuken/Mindustry/releases/download/v160.8/server-release.jar -o "$RUNNER_TEMP/server.jar"
+          python3 scripts/driveshaft-smoke.py server "$RUNNER_TEMP/server.jar" build/libs/eschaton-driveshaft-visual-demo.jar
+      - name: Upload desktop demo
+        uses: actions/upload-artifact@v4
+        with:
+          name: eschaton-driveshaft-visual-demo
+          path: build/libs/eschaton-driveshaft-visual-demo.jar
+      - name: Client atlas startup
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb libgl1-mesa-dri
+          curl -fsSL --retry 3 https://github.com/Anuken/Mindustry/releases/download/v160.8/Mindustry.jar -o "$RUNNER_TEMP/client.jar"
+          python3 scripts/driveshaft-smoke.py client "$RUNNER_TEMP/client.jar" build/libs/eschaton-driveshaft-visual-demo.jar
