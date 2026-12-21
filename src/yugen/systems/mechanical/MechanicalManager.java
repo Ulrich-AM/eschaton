@@ -33,6 +33,10 @@ public final class MechanicalManager{
     public double dissipatedWork(){return Math.max(0,committedWork-productiveWork);}
     private final Set<Building> removed=Collections.newSetFromMap(new IdentityHashMap<>());
     private long epoch,incarnation,rebuilds;
+    private double simulationSeconds;
+    private final Set<Node> legacyNodes=Collections.newSetFromMap(new IdentityHashMap<>());
+    public long worldEpoch(){return epoch;}
+    public double simulationSeconds(){return simulationSeconds;}
     private record Owner(Building building,long incarnation,int team,int rotation,List<Node> nodes){}
     public void install(){
         if(installed)return;installed=true;
@@ -46,7 +50,7 @@ public final class MechanicalManager{
         Events.on(BuildTeamChangeEvent.class,e->changed(e.build));
 
     }
-    public void reset(){owners.clear();pending.clear();removed.clear();topology.rebuild(List.of());direct.reset();connectionChanges.clear();loading=false;epoch++;dirty=true;rebuilds=0;workBudget=committedWork=productiveWork=0;}
+    public void reset(){owners.clear();pending.clear();removed.clear();topology.rebuild(List.of());direct.reset();legacyNodes.clear();simulationSeconds=0;connectionChanges.clear();loading=false;epoch++;dirty=true;rebuilds=0;workBudget=committedWork=productiveWork=0;}
     private void invalidate(){
         //dirty publication is guarded separately from the current transaction predictions
         dirty=true;
@@ -58,7 +62,7 @@ public final class MechanicalManager{
         }
     }
     public void removed(Building b){
-        pending.remove(b);connectionChanges.remove(b);removed.add(b);invalidate();
+        pending.remove(b);connectionChanges.remove(b);if(!Vars.net.client())removed.add(b);invalidate();
     }
     private int rotation(Building b){return b instanceof DirectMechanicalProvider p?p.mechanicalRotation():b.rotation;}
     private boolean live(Building b){return b.tile!=null&&b.isValid()&&Vars.world.build(b.pos())==b;}
@@ -70,7 +74,7 @@ public final class MechanicalManager{
     }
     public void step(double seconds){
         if(Vars.net.client()||!Double.isFinite(seconds)||seconds<=0)return;
-        workBudget=committedWork=productiveWork=0;
+        workBudget=committedWork=productiveWork=0;simulationSeconds+=seconds;
         reconcile();
         //resolve conflicts before advancing either direct or legacy values
         for(int round=0;round<4&&!direct.conflicts().isEmpty();round++){
@@ -110,11 +114,15 @@ public final class MechanicalManager{
         if(dirty){
             List<Node> all=new ArrayList<>();Map<Node,Building> directNodes=new IdentityHashMap<>();
             for(Owner o:owners.values())for(Node n:o.nodes){if(o.building instanceof DirectMechanicalProvider)directNodes.put(n,o.building);else all.add(n);}
-            topology.rebuild(all);direct.rebuild(directNodes,connectionChanges);connectionChanges.clear();loading=false;dirty=false;rebuilds++;
+            if(legacyNodes.size()!=all.size()||!legacyNodes.containsAll(all)){topology.rebuild(all);legacyNodes.clear();legacyNodes.addAll(all);}
+            direct.rebuild(directNodes,connectionChanges);connectionChanges.clear();loading=false;dirty=false;rebuilds++;
         }
     }
     public List<Building> directBuildings(){
-        List<Building> list=new ArrayList<>();for(Owner o:owners.values())if(o.building instanceof DirectMechanicalProvider&&live(o.building))list.add(o.building);return list;
+        List<Building> list=new ArrayList<>();
+        if(Vars.net.client()){for(Building b:pending)if(b instanceof DirectMechanicalProvider&&live(b))list.add(b);}
+        else for(Owner o:owners.values())if(o.building instanceof DirectMechanicalProvider&&live(o.building))list.add(o.building);
+        return list;
     }
     private void solveLegacy(double seconds){
         for(Owner o:owners.values())if(!(o.building instanceof DirectMechanicalProvider))((MechanicalProvider)o.building).beginMechanicalStep();

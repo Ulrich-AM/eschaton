@@ -14,7 +14,7 @@ public final class IndustrialSimulation{
     private IndustrialSimulation(){}
     public static void install(){
         if(installed)return;installed=true;
-        MechanicalManager.instance.install();PressureManager.instance.install();PumpInteraction.install();IndustrialTelemetry.install();
+        MechanicalManager.instance.install();yugen.systems.mechanical.DirectMechanicalTelemetry.install();PressureManager.instance.install();PumpInteraction.install();IndustrialTelemetry.install();
         Events.run(Trigger.afterGameUpdate,IndustrialSimulation::update);
     }
     public static void step(double seconds){

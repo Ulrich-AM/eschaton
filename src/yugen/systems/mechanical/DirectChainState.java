@@ -62,12 +62,14 @@ public final class DirectChainState{
     public void write(Writes w){
         w.d(initialRPM);w.d(initialTorque);w.d(targetRPM);w.d(targetTorque);w.d(elapsed);w.d(phase);w.bool(connected);w.bool(used);
     }
-    public static DirectChainState read(Reads r){
+    public static DirectChainState read(Reads r){return read(r,false);}
+    public static DirectChainState readStrict(Reads r){return read(r,true);}
+    private static DirectChainState read(Reads r,boolean strict){
         double a=r.d(),b=r.d(),c=r.d(),d=r.d(),e=r.d(),f=r.d();boolean connected=r.bool(),used=r.bool();
         var s=new DirectChainState();
         if(valid(a,b)&&valid(c,d)&&Double.isFinite(e)&&e>=0&&e<=duration&&Double.isFinite(f)){
             s.initialRPM=a;s.initialTorque=b;s.targetRPM=c;s.targetTorque=d;s.elapsed=e;s.phase=normalize(f);s.connected=connected;s.used=used;
-        }
+        }else if(strict)throw new IllegalArgumentException("invalid chain snapshot");
         return s;
     }
 }
