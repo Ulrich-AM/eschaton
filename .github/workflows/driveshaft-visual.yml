@@ -1,7 +1,7 @@
 name: Rotating driveshaft visual demo
 on:
   push:
-    branches: ['demo/rotating-driveshaft']
+    branches: ['demo/rotating-driveshaft', 'feature/unified-animation-parts3d']
   workflow_dispatch:
 jobs:
   demo:
@@ -28,6 +28,10 @@ jobs:
                   assert struct.unpack('>II',raw[16:24])==(w,h)
               assert 'yugen/demo/DriveshaftVisualDemo.class' not in p.namelist()
               assert 'parts3d/driveshaft.json' not in p.namelist()
+              assert 'animations/driveshaft.assembly.json' not in p.namelist()
+              assert 'animations/driveshaft.controller.json' not in p.namelist()
+              assert 'animations/driveshaft.assembly.json' in d.namelist()
+              assert 'animations/driveshaft.controller.json' in d.namelist()
               assert 'yugen/demo/DriveshaftVisualDemo.class' in d.namelist()
               assert 'parts3d/driveshaft.json' in d.namelist()
           PY
@@ -40,9 +44,14 @@ jobs:
         with:
           name: eschaton-driveshaft-visual-demo
           path: build/libs/eschaton-driveshaft-visual-demo.jar
-      - name: Client atlas startup
+      - name: Client atlas and in-world rendering
         run: |
           sudo apt-get update
           sudo apt-get install -y xvfb libgl1-mesa-dri
           curl -fsSL --retry 3 https://github.com/Anuken/Mindustry/releases/download/v160.8/Mindustry.jar -o "$RUNNER_TEMP/client.jar"
-          python3 scripts/driveshaft-smoke.py client "$RUNNER_TEMP/client.jar" build/libs/eschaton-driveshaft-visual-demo.jar
+          DRIVESHAFT_SCREENSHOT="$RUNNER_TEMP/driveshaft-world.png" python3 scripts/driveshaft-smoke.py client "$RUNNER_TEMP/client.jar" build/libs/eschaton-driveshaft-visual-demo.jar
+      - name: Upload native rendering screenshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: driveshaft-world-screenshot
+          path: ${{ runner.temp }}/driveshaft-world.png

@@ -41,7 +41,9 @@ public final class AnimationController{
             int hash=assembly.id.hashCode();
             for(int i=0;i<assembly.size();i++)hash=31*hash+assembly.part(i).id.hashCode();
             for(AnimationProperty property:properties)hash=31*hash+property.name().hashCode();
+            java.util.HashSet<String> rotations=new java.util.HashSet<>();
             for(int i=0;i<this.layers.length;i++){
+                for(var m:this.layers[i].sources())if(m.kind==ProceduralMotion.Kind.rotation&&m.property.angular()&&!rotations.add(m.part+":"+m.property))throw new IllegalArgumentException("duplicate rotation integrator "+m.property);
                 this.layers[i].validateParameters(parameters);
                 hash=31*hash+this.layers[i].layoutHash();
                 if(indices.putIfAbsent(this.layers[i].id,i)!=null)throw new IllegalArgumentException("duplicate layer "+this.layers[i].id);
@@ -109,7 +111,7 @@ public final class AnimationController{
     public void write(arc.util.io.Writes out){
         java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();
         arc.util.io.Writes data=new arc.util.io.Writes(new java.io.DataOutputStream(bytes));
-        data.i(1);data.str(definition.id);data.str(definition.assembly.id);data.i(definition.layoutHash);
+        data.i(2);data.str(definition.id);data.str(definition.assembly.id);data.i(definition.layoutHash);
         data.str(state==null?"":state);
         data.i(layers.length);
         for(AnimationLayer layer:layers){data.str(layer.definition.id);layer.write(data);}
@@ -123,7 +125,7 @@ public final class AnimationController{
         byte[] payload=in.b(count);
         try{
             arc.util.io.Reads data=new arc.util.io.Reads(new java.io.DataInputStream(new java.io.ByteArrayInputStream(payload)));
-            if(data.i()!=1||!definition.id.equals(data.str())||!definition.assembly.id.equals(data.str())||data.i()!=definition.layoutHash)throw new IllegalArgumentException("controller version or id changed");
+            if(data.i()!=2||!definition.id.equals(data.str())||!definition.assembly.id.equals(data.str())||data.i()!=definition.layoutHash)throw new IllegalArgumentException("controller version or id changed");
             AnimationController result=new AnimationController(definition);
             String savedState=data.str();
             if(!savedState.isEmpty()&&!definition.states.containsKey(savedState))throw new IllegalArgumentException("state removed");
@@ -141,6 +143,11 @@ public final class AnimationController{
             return new AnimationController(definition);
         }
     }
+
+    public boolean setExternalPhase(String layer,int motion,double degrees){
+        boolean accepted=layer(layer).motion(motion).setExternalPhase(degrees);if(accepted)compose();return accepted;
+    }
+    public void resumeIntegrated(String layer,int motion){layer(layer).motion(motion).resumeIntegrated();}
 
     public void compose(){
         pose.reset();

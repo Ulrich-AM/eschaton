@@ -56,18 +56,25 @@ public final class Part3DRenderer{
         if(part.definition!=definition)throw new IllegalArgumentException("mismatched part definition");
         if(Vars.headless||!ready()||!part.visible()||part.opacity()==0)return;
         math.transform(part,x,y,parentDegrees);
+        submit(baseLayer+(float)part.layerOffset(),(float)part.opacity(),part.outline(),part.shading());
+    }
+    //pose already contains the prism rest transform and pixel-to-world conversion of its offsets
+    public void drawAffine(float[] matrix,float layer,float opacity){
+        if(Vars.headless||!ready()||opacity<=0||!math.transformAffine(definition,matrix))return;
+        submit(layer,opacity,definition.outline,definition.shading);
+    }
+    private void submit(float layer,float opacity,Outline outline,Shading shading){
         float oldColor=Draw.getColorPacked(),oldMix=Draw.getMixColorPacked(),oldZ=Draw.z();
-        float alpha=(float)part.opacity()*Draw.getColorAlpha();
+        float alpha=opacity*Draw.getColorAlpha();
         try{
-            Draw.z(baseLayer+(float)part.layerOffset());
-            Outline outline=part.outline();
+            Draw.z(layer);
             if(outline.enabled()&&outline.thickness()>0){
                 Draw.mixcol();
                 outline(outline,alpha);
                 Draw.mixcol(oldMix);
             }
             for(Side side:sides)if(math.visible(side)){
-                float b=(float)Part3DMath.brightness(math.facing(side),part.shading());
+                float b=(float)Part3DMath.brightness(math.facing(side),shading);
                 //preserve inherited rgb tint and mix while applying brightness only to rgb
                 int bits=Float.floatToRawIntBits(oldColor);
                 float color=Color.toFloatBits(b*(bits&255)/255f,b*((bits>>>8)&255)/255f,b*((bits>>>16)&255)/255f,alpha);
@@ -81,8 +88,13 @@ public final class Part3DRenderer{
         int i=side.ordinal(),a=side.vertex(0),b=side.vertex(1),c=side.vertex(2),d=side.vertex(3);
         float[] t=uv[i];
         //reverse winding to match native sprite quads without changing uv correspondence
-        Fill.quad(textures[i],x(a),y(a),color,t[0],t[1],x(d),y(d),color,t[6],t[7],
-            x(c),y(c),color,t[4],t[5],x(b),y(b),color,t[2],t[3]);
+        if(math.reflected()){
+            Fill.quad(textures[i],x(a),y(a),color,t[0],t[1],x(b),y(b),color,t[2],t[3],
+                x(c),y(c),color,t[4],t[5],x(d),y(d),color,t[6],t[7]);
+        }else{
+            Fill.quad(textures[i],x(a),y(a),color,t[0],t[1],x(d),y(d),color,t[6],t[7],
+                x(c),y(c),color,t[4],t[5],x(b),y(b),color,t[2],t[3]);
+        }
     }
     private void outline(Outline style,float alpha){
         int n=math.buildHull(),rgba=style.rgba();

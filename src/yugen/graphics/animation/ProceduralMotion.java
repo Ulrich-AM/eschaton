@@ -32,7 +32,7 @@ public final class ProceduralMotion{
     private double phase;
     private double angle;
     private float velocity,value;
-    private boolean initialized;
+    private boolean initialized,external;
 
     public ProceduralMotion(Definition definition){
         this.definition=definition;
@@ -45,6 +45,7 @@ public final class ProceduralMotion{
         float input=d.mapping==null?1f:d.mapping.map(parameters);
         switch(d.kind){
             case rotation:
+                if(external){value=(float)Math.max(-Float.MAX_VALUE,Math.min(Float.MAX_VALUE,angle+d.offset));break;}
                 float target=d.speed*input;
                 //integrate the ramp and any remaining constant speed interval exactly
                 float rate=Math.abs(target)>Math.abs(velocity)?d.acceleration:d.deceleration;
@@ -57,7 +58,7 @@ public final class ProceduralMotion{
                     angle+=(velocity+next)*0.5d*ramp+target*(seconds-ramp);
                     velocity=next;
                 }
-                value=(float)angle+d.offset;
+                value=(float)Math.max(-Float.MAX_VALUE,Math.min(Float.MAX_VALUE,angle+d.offset));
                 break;
             case sine:
             case repeat:
@@ -73,6 +74,14 @@ public final class ProceduralMotion{
         return value;
     }
 
+    public boolean external(){return external;}
+    public boolean setExternalPhase(double degrees){
+        if(definition.kind!=Kind.rotation||!definition.property.angular())throw new IllegalStateException("not an angular rotation source");
+        if(!Double.isFinite(degrees))return false;
+        angle=degrees-definition.offset;external=true;velocity=0;value=(float)Math.max(-Float.MAX_VALUE,Math.min(Float.MAX_VALUE,degrees));return true;
+    }
+    public void resumeIntegrated(){external=false;}
+    void restoreExternal(boolean value){external=value;}
     public double angle(){return angle;}
     public double phase(){return phase;}
     public float velocity(){return velocity;}

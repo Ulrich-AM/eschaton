@@ -33,7 +33,8 @@ public final class AnimationClip{
         public final int part;
         public final AnimationProperty property;
         public final Interpolation interpolation;
-        private final float[] frames, values;
+        private final float[] frames;
+        private final double[] values;
         private final AnimationCurve[] curves;
         public final RotationMode rotationMode;
 
@@ -44,6 +45,18 @@ public final class AnimationClip{
 
         public Track(int part, AnimationProperty property, Interpolation interpolation,
                      float[] frames,float[] values,AnimationCurve[] segments,RotationMode rotationMode){
+            this(part,property,interpolation,frames,precise(values),segments,rotationMode);
+        }
+
+        private static double[] precise(float[] values){
+            if(values==null)return null;
+            double[] result=new double[values.length];
+            for(int i=0;i<values.length;i++)result[i]=values[i];
+            return result;
+        }
+
+        public Track(int part,AnimationProperty property,Interpolation interpolation,float[] frames,double[] values,
+                     AnimationCurve[] segments,RotationMode rotationMode){
             if(part < 0 || rotationMode == null || property == null || interpolation == null || frames == null || values == null
                 || frames.length == 0 || frames.length != values.length || frames.length > 512){
                 throw new IllegalArgumentException("invalid keyframe track");
@@ -69,11 +82,13 @@ public final class AnimationClip{
                 if(!Float.isFinite(time) || time < 0f || time <= previous){
                     throw new IllegalArgumentException("keyframe times must increase strictly from zero");
                 }
-                property.validate(values[i]);
+                if(property.angular()){
+                    if(!Double.isFinite(values[i]))throw new IllegalArgumentException("nonfinite rotation key");
+                }else property.validate((float)values[i]);
                 previous = time;
-                if(i>0 && property==AnimationProperty.rotation && rotationMode==RotationMode.shortest){
+                if(i>0 && property.angular() && rotationMode==RotationMode.shortest){
                     double difference=(double)values[i]-this.values[i-1];
-                    this.values[i]=this.values[i-1]+(float)(((difference+180d)%360d+360d)%360d-180d);
+                    this.values[i]=this.values[i-1]+(((difference+180d)%360d+360d)%360d-180d);
                 }
             }
         }
@@ -82,7 +97,9 @@ public final class AnimationClip{
             return frames[frames.length - 1];
         }
 
-        public float sample(float frame){
+        public float sample(float frame){return (float)samplePrecise(frame);}
+
+        public double samplePrecise(float frame){
             if(!Float.isFinite(frame))throw new IllegalArgumentException("nonfinite keyframe sample");
             if(frame <= frames[0]) return values[0];
             int last = frames.length - 1;
@@ -97,7 +114,7 @@ public final class AnimationClip{
             float t = (frame - frames[low]) / (frames[high] - frames[low]);
             if(property.discrete()) return values[low];
             t=curves[low].evaluate(t);
-            return (float)((1d-t)*values[low]+t*values[high]);
+            return (1d-t)*values[low]+t*values[high];
         }
     }
 

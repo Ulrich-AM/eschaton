@@ -15,9 +15,14 @@ with tempfile.TemporaryDirectory(prefix="yugen-smoke-") as temp:
     data = root / "config" if mode == "server" else root / "client-data"
     (data / "mods").mkdir(parents=True)
     shutil.copy2(mod, data / "mods" / "yugen.jar")
+    capture = os.environ.get("DRIVESHAFT_SCREENSHOT") if mode == "client" else None
+    if capture:
+        capture = str(pathlib.Path(capture).resolve())
     command = ["java", "-jar", game] if mode == "server" else [
         "xvfb-run", "-a", "java", "-Dmindustry.data.dir=" + str(data), "-jar", game
     ]
+    if capture:
+        command.insert(command.index("-jar"), "-Deschaton.driveshaft.smoke=" + capture)
     log = root / "startup.log"
     with log.open("wb") as output:
         proc = subprocess.Popen(command, cwd=root, stdin=subprocess.PIPE, stdout=output,
@@ -27,7 +32,7 @@ with tempfile.TemporaryDirectory(prefix="yugen-smoke-") as temp:
             deadline = time.monotonic() + 100
             while time.monotonic() < deadline:
                 content = log.read_text(errors="replace")
-                if marker in content and "ESCHATON DRIVESHAFT STRUCTURE PASSED" in content and (mode == "server" or "ESCHATON DRIVESHAFT ATLAS PASSED" in content):
+                if marker in content and "ESCHATON DRIVESHAFT STRUCTURE PASSED" in content and (mode == "server" or "ESCHATON DRIVESHAFT ATLAS PASSED" in content) and (not capture or ("ESCHATON DRIVESHAFT WORLD DRAW PASSED" in content and pathlib.Path(capture).is_file())):
                     if "Error occurred loading mod content" in content or "Exception in thread" in content:
                         raise RuntimeError("mod load error")
                     print(content)

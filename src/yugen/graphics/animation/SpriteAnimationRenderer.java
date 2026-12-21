@@ -1,6 +1,6 @@
 //--- STUFF ---
 //validate sprite regions after the mindustry atlas is ready
-//draw parented and mirrored 2d sprites using affine quad corners
+//draw sprite planes and shared prism definitions from resolved spatial poses
 //restore arc draw color mix color and z after rendering
 
 package yugen.graphics.animation;
@@ -13,13 +13,26 @@ import arc.graphics.g2d.TextureRegion;
 public final class SpriteAnimationRenderer{
     private final AnimationAssembly assembly;
     private final TextureRegion[] regions,targets;
+    private final yugen.graphics.parts3d.Part3DRenderer[] prisms;
+    private final arc.graphics.g2d.TextureAtlas atlas;
+    private final float[] affine=new float[12];
 
     public SpriteAnimationRenderer(AnimationAssembly assembly){
         this.assembly = assembly;
+        atlas=Core.atlas;
+        prisms=new yugen.graphics.parts3d.Part3DRenderer[assembly.size()];
+        var shared=new java.util.IdentityHashMap<yugen.graphics.parts3d.Part3DDefinition,yugen.graphics.parts3d.Part3DRenderer>();
         regions = new TextureRegion[assembly.size()];
         targets=new TextureRegion[assembly.size()];
         for(int i = 0; i < assembly.size(); i++){
             AnimationAssembly.Part part = assembly.part(i);
+            if(part.prism!=null){
+                prisms[i]=shared.computeIfAbsent(part.prism,d->{
+                    var renderer=new yugen.graphics.parts3d.Part3DRenderer(d);
+                    renderer.prepare();return renderer;
+                });
+                continue;
+            }
             TextureRegion region = Core.atlas.find(part.sprite);
             if(region == null || !region.found()){
                 throw new IllegalArgumentException("assembly " + assembly.id + ", part " + part.id
@@ -33,11 +46,16 @@ public final class SpriteAnimationRenderer{
         }
     }
 
-    public void draw(AnimationPose pose, float worldX, float worldY){
+    public boolean ready(){return atlas!=null&&atlas==Core.atlas;}
+    public void draw(AnimationPose pose, float worldX, float worldY){draw(pose,worldX,worldY,0,Draw.z());}
+    public void draw(AnimationPose pose,float worldX,float worldY,float rootDegrees,float baseLayer){
         if(pose.assembly != assembly){
             throw new IllegalArgumentException("pose belongs to a different animation assembly");
         }
 
+        if(!ready())return;
+        double theta=Math.toRadians(rootDegrees%360);
+        float co=(float)Math.cos(theta),si=(float)Math.sin(theta);
         float oldColor = Draw.getColorPacked();
         float oldMix = Draw.getMixColorPacked();
         float oldZ = Draw.z();
@@ -50,13 +68,28 @@ public final class SpriteAnimationRenderer{
                 if(opacity <= 0f) continue;
 
                 AnimationAssembly.Part part = assembly.part(i);
+                float layer=baseLayer+pose.get(i,AnimationProperty.layerOffset);
+                Draw.z(layer);
+                float rootCos=assembly.inheritsRootRotation(i)?co:1,rootSin=assembly.inheritsRootRotation(i)?si:0;
+                for(int col=0;col<4;col++){
+                    float a=pose.matrix(i,0,col),b=pose.matrix(i,1,col);
+                    affine[col]=rootCos*a-rootSin*b;
+                    affine[4+col]=rootSin*a+rootCos*b;
+                    affine[8+col]=pose.matrix(i,2,col);
+                }
+                affine[3]+=worldX;affine[7]+=worldY;
+                if(prisms[i]!=null){
+                    Draw.color(pose.get(i,AnimationProperty.tintR),pose.get(i,AnimationProperty.tintG),pose.get(i,AnimationProperty.tintB),1);
+                    prisms[i].drawAffine(affine,layer,opacity);
+                    continue;
+                }
                 float left = -part.width * 0.5f - part.pivotX;
                 float right = part.width * 0.5f - part.pivotX;
                 float bottom = -part.height * 0.5f - part.pivotY;
                 float top = part.height * 0.5f - part.pivotY;
 
-                float a = pose.a(i), b = pose.b(i), c = pose.c(i), d = pose.d(i);
-                float x = worldX + pose.x(i), y = worldY + pose.y(i);
+                float a=affine[0],b=affine[1],c=affine[4],d=affine[5];
+                float x=affine[3],y=affine[7];
 
                 float mix=targets[i]==null?0f:pose.get(i,AnimationProperty.textureBlend);
                 //two ordinary textured quads provide a lightweight same uv texture crossfade

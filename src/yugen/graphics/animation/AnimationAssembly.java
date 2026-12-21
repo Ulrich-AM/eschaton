@@ -12,6 +12,8 @@ import java.util.Map;
 public final class AnimationAssembly{
     public static final class Part{
         public final String id, sprite, textureTarget;
+        public final yugen.graphics.parts3d.Part3DDefinition prism;
+        public final float pivotZ;
         private final float[] restValues;
         public final int parent, drawOrder;
         public final float x, y, pivotX, pivotY, rotation, scaleX, scaleY, opacity, width, height;
@@ -25,13 +27,22 @@ public final class AnimationAssembly{
 
         public Part(String id,String sprite,int parent,int drawOrder,float x,float y,float pivotX,float pivotY,float rotation,
                     float scaleX,float scaleY,float opacity,float width,float height,boolean mirrorX,String textureTarget,float[] restValues){
+            this(id,sprite,parent,drawOrder,x,y,pivotX,pivotY,rotation,scaleX,scaleY,opacity,width,height,mirrorX,textureTarget,restValues,null,0);
+        }
+
+        public Part(String id,String sprite,int parent,int drawOrder,float x,float y,float pivotX,float pivotY,float rotation,
+                    float scaleX,float scaleY,float opacity,float width,float height,boolean mirrorX,String textureTarget,float[] restValues,
+                    yugen.graphics.parts3d.Part3DDefinition prism,float pivotZ){
+            this.prism=prism;this.pivotZ=pivotZ;
+            if(!Float.isFinite(pivotZ))throw new IllegalArgumentException(id+": invalid pivotZ");
+            if(prism!=null&&textureTarget!=null)throw new IllegalArgumentException(id+": prism texture targets unsupported");
             this.textureTarget=textureTarget;
             this.restValues=restValues==null?null:restValues.clone();
             if(textureTarget!=null&&textureTarget.trim().isEmpty())throw new IllegalArgumentException(id+": empty texture target");
             if(restValues!=null){
                 AnimationProperty[] properties=AnimationProperty.freeze();
-                if(restValues.length!=properties.length)throw new IllegalArgumentException(id+": invalid rest channels");
-                for(int i=6;i<properties.length;i++)properties[i].validate(restValues[i]);
+                if(restValues.length!=properties.length&&restValues.length!=11)throw new IllegalArgumentException(id+": invalid rest channels");
+                for(int i=6;i<restValues.length;i++)properties[i].validate(restValues[i]);
             }
             this.id = id;
             this.sprite = sprite;
@@ -52,7 +63,7 @@ public final class AnimationAssembly{
             if(id == null || !id.matches("[A-Za-z][A-Za-z0-9_-]*")){
                 throw new IllegalArgumentException("invalid part id: " + id);
             }
-            if(sprite == null || sprite.trim().isEmpty()) throw new IllegalArgumentException(id + ": missing sprite");
+            if(prism==null && (sprite == null || sprite.trim().isEmpty())) throw new IllegalArgumentException(id + ": missing sprite");
             for(float v : new float[]{x, y, pivotX, pivotY, rotation, scaleX, scaleY, opacity, width, height}){
                 if(!Float.isFinite(v)) throw new IllegalArgumentException(id + ": nonfinite transform");
             }
@@ -61,6 +72,8 @@ public final class AnimationAssembly{
             }
         }
 
+        public boolean supports(AnimationProperty property){return prism==null||property!=AnimationProperty.textureBlend;}
+
         public float rest(AnimationProperty property){
             if(property==AnimationProperty.x)return x;
             if(property==AnimationProperty.y)return y;
@@ -68,13 +81,14 @@ public final class AnimationAssembly{
             if(property==AnimationProperty.scaleX)return scaleX;
             if(property==AnimationProperty.scaleY)return scaleY;
             if(property==AnimationProperty.opacity)return opacity;
-            return restValues==null ? property.defaultValue : restValues[property.ordinal()];
+            return restValues==null||property.ordinal()>=restValues.length ? property.defaultValue : restValues[property.ordinal()];
         }
     }
 
     public final String id;
     private final Part[] parts;
     private final int[] transformOrder, renderOrder;
+    private final boolean[] inheritRootRotation;
     private final Map<String, Integer> ids = new HashMap<>();
 
     public AnimationAssembly(String id, Part[] source){
@@ -102,6 +116,11 @@ public final class AnimationAssembly{
         int[] state = new int[parts.length], cursor = {0};
         for(int i = 0; i < parts.length; i++) visit(i, state, cursor);
 
+        inheritRootRotation=new boolean[parts.length];
+        for(int i:transformOrder){
+            Part part=parts[i];
+            inheritRootRotation[i]=part.parent>=0?inheritRootRotation[part.parent]:part.prism==null||part.prism.inheritBuildingRotation;
+        }
         renderOrder = new int[parts.length];
         for(int i = 0; i < parts.length; i++) renderOrder[i] = i;
 
@@ -142,6 +161,8 @@ public final class AnimationAssembly{
     public int transformIndex(int order){
         return transformOrder[order];
     }
+
+    public boolean inheritsRootRotation(int part){return inheritRootRotation[part];}
 
     public int renderIndex(int order){
         return renderOrder[order];

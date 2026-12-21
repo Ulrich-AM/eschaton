@@ -42,15 +42,17 @@ public final class AnimationLayer{
             this.mask=mask.clone();this.initial=initial;this.progress=progress;this.motions=motions.clone();
             for(AnimationClip clip:clips){
                 if(!clip.assemblyId.equals(assembly.id) || this.clips.putIfAbsent(clip.id,clip)!=null) throw new IllegalArgumentException(id+": duplicate or incompatible clip "+clip.id);
-                for(int i=0;i<clip.trackCount();i++) if(clip.track(i).part>=assembly.size()) throw new IllegalArgumentException(id+": invalid track part");
+                for(int i=0;i<clip.trackCount();i++) if(clip.track(i).part>=assembly.size()||!assembly.part(clip.track(i).part).supports(clip.track(i).property)) throw new IllegalArgumentException(id+": invalid track part");
             }
             if(initial!=null) clip(initial);
             if(progress!=null && initial==null) throw new IllegalArgumentException(id+": progress layer requires a clip");
             for(ProceduralMotion.Definition motion:motions){
-                if(motion.part>=assembly.size() || !allows(motion.part,motion.property)) throw new IllegalArgumentException(id+": masked or invalid procedural target");
+                if(motion.part>=assembly.size() || !assembly.part(motion.part).supports(motion.property) || !allows(motion.part,motion.property)) throw new IllegalArgumentException(id+": masked or invalid procedural target");
                 if(blend==Blend.additive && motion.property.additive==AnimationProperty.Additive.none) throw new IllegalArgumentException(id+": discrete additive source");
             }
         }
+
+        ProceduralMotion.Definition[] sources(){return motions.clone();}
 
         void validateParameters(AnimationParameters.Definition parameters){
             if(progress!=null&&progress.parameter>=parameters.size())throw new IllegalArgumentException(id+": invalid progress parameter");
@@ -81,7 +83,8 @@ public final class AnimationLayer{
     public final Definition definition;
     public final AnimationPlayer player;
     private final ProceduralMotion[] motions;
-    private final float[] value,coverage,fromValue,fromCoverage,rest;
+    private final float[] coverage,fromCoverage,rest;
+    private final double[] value,fromValue;
     private double elapsed;
     private float duration;
     private AnimationCurve easing;
@@ -93,7 +96,7 @@ public final class AnimationLayer{
         this.definition=definition;
         player=new AnimationPlayer(assembly,false);
         int size=assembly.size()*AnimationPose.stride;
-        value=new float[size];coverage=new float[size];fromValue=new float[size];fromCoverage=new float[size];rest=new float[size];
+        value=new double[size];coverage=new float[size];fromValue=new double[size];fromCoverage=new float[size];rest=new float[size];
         for(int part=0;part<assembly.size();part++){
             for(AnimationProperty p:AnimationController.properties) rest[part*AnimationPose.stride+p.ordinal()]=assembly.part(part).rest(p);
         }
@@ -121,7 +124,7 @@ public final class AnimationLayer{
             if(!definition.allows(track.part,track.property))continue;
             if(definition.blend==Blend.additive && track.property.additive==AnimationProperty.Additive.none)continue;
             int slot=track.part*AnimationPose.stride+track.property.ordinal();
-            value[slot]=track.sample(player.frame());
+            value[slot]=track.samplePrecise(player.frame());
             coverage[slot]=1f;
         }
     }
@@ -184,22 +187,22 @@ public final class AnimationLayer{
         for(ProceduralMotion motion:motions)motion.advance(parameters,ticks);
     }
 
-    private void applyValue(AnimationPose pose,int part,AnimationProperty property,float v,float w,boolean offset){
+    private void applyValue(AnimationPose pose,int part,AnimationProperty property,double v,float w,boolean offset){
         if(w<=0f)return;
         float old=pose.get(part,property), result;
-        if(property==AnimationProperty.rotation){
-            pose.blendRotation(part,v,w,definition.blend==Blend.additive,offset?0f:rest[part*AnimationPose.stride+property.ordinal()]);
+        if(property.angular()){
+            pose.blendRotation(part,property,v,w,definition.blend==Blend.additive,offset?0f:rest[part*AnimationPose.stride+property.ordinal()]);
             return;
         }
         if(definition.blend==Blend.override){
-            result=property.discrete()?(w>=0.5f?v:old):old+(v-old)*w;
+            result=property.discrete()?(w>=0.5f?(float)v:old):(float)(old+(v-old)*w);
         }else{
             if(property.additive==AnimationProperty.Additive.none)return;
             float ref=rest[part*AnimationPose.stride+property.ordinal()];
             if(property.additive==AnimationProperty.Additive.ratio){
-                result=old*(1f+((offset?v:(ref==0f?v-1f:v/ref-1f)))*w);
+                result=(float)(old*(1f+((offset?v:(ref==0f?v-1f:v/ref-1f)))*w));
             }else{
-                result=old+(offset?v:v-ref)*w;
+                result=(float)(old+(offset?v:v-ref)*w);
             }
         }
         pose.set(part,property,result);
@@ -215,8 +218,8 @@ public final class AnimationLayer{
         }
         for(ProceduralMotion motion:motions){
             ProceduralMotion.Definition d=motion.definition;
-            if(d.kind==ProceduralMotion.Kind.rotation && d.property==AnimationProperty.rotation){
-                pose.blendRotation(d.part,motion.angle()+d.offset,weight*d.weight,definition.blend==Blend.additive,0d);
+            if(d.kind==ProceduralMotion.Kind.rotation && d.property.angular()){
+                pose.blendRotation(d.part,d.property,motion.angle()+d.offset,weight*d.weight,definition.blend==Blend.additive,0d);
             }else{
                 applyValue(pose,d.part,d.property,motion.value(),weight*d.weight,true);
             }
@@ -233,11 +236,11 @@ public final class AnimationLayer{
         if(transitioning){
             out.f((float)elapsed);out.f(duration);easing.write(out);
             out.i(fromValue.length);
-            for(int i=0;i<fromValue.length;i++){out.f(fromValue[i]);out.f(fromCoverage[i]);}
+            for(int i=0;i<fromValue.length;i++){out.d(fromValue[i]);out.f(fromCoverage[i]);}
         }
         out.i(motions.length);
         for(ProceduralMotion motion:motions){
-            out.d(motion.angle());out.d(motion.phase());out.f(motion.velocity());out.f(motion.value());out.bool(motion.initialized());
+            out.d(motion.angle());out.d(motion.phase());out.f(motion.velocity());out.f(motion.value());out.bool(motion.initialized());out.bool(motion.external());
         }
     }
 
@@ -253,12 +256,12 @@ public final class AnimationLayer{
             if(!Double.isFinite(elapsed)||!Float.isFinite(duration)||elapsed<0f||duration<=0f||elapsed>duration)throw new IllegalArgumentException("invalid saved transition");
             if(in.i()!=fromValue.length)throw new IllegalArgumentException("saved pose layout changed");
             for(int i=0;i<fromValue.length;i++){
-                fromValue[i]=in.f();fromCoverage[i]=in.f();
-                if(!Float.isFinite(fromValue[i])||!Float.isFinite(fromCoverage[i])||fromCoverage[i]<0||fromCoverage[i]>1)throw new IllegalArgumentException("invalid transition snapshot");
+                fromValue[i]=in.d();fromCoverage[i]=in.f();
+                if(!Double.isFinite(fromValue[i])||!Float.isFinite(fromCoverage[i])||fromCoverage[i]<0||fromCoverage[i]>1)throw new IllegalArgumentException("invalid transition snapshot");
             }
         }
         if(in.i()!=motions.length)throw new IllegalArgumentException("saved procedural layout changed");
-        for(ProceduralMotion motion:motions)motion.restore(in.d(),in.d(),in.f(),in.f(),in.bool());
+        for(ProceduralMotion motion:motions){motion.restore(in.d(),in.d(),in.f(),in.f(),in.bool());motion.restoreExternal(in.bool());}
         sampleTracks();mixTransition();
     }
 
