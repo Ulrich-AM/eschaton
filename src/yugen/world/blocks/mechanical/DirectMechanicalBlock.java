@@ -69,6 +69,13 @@ public final class DirectMechanicalBlock extends Block{
         renderer=new SpriteAnimationRenderer(assembly);
     }
     public static float visualRotation(int rotation){return (rotation&1)==0?0:-90;}
+    private static int canonicalRotation(int rotation){return (rotation&1)==0?0:3;}
+    @Override public void onNewPlan(BuildPlan plan){if(!source)plan.rotation=canonicalRotation(plan.rotation);}
+    @Override public void placeBegan(mindustry.world.Tile tile,Block previous,mindustry.gen.Unit builder){
+        //the native construct shader uses the temporary building rotation
+        if(!source&&tile.build instanceof mindustry.world.blocks.ConstructBlock.ConstructBuild c&&c.current==this)c.rotation=canonicalRotation(c.rotation);
+        super.placeBegan(tile,previous,builder);
+    }
     @Override public void load(){super.load();region=Core.atlas.find(fullOverride);}
     @Override public void loadIcon(){super.loadIcon();fullIcon=uiIcon=Core.atlas.find(fullOverride);}
     @Override public TextureRegion[] icons(){return new TextureRegion[]{Core.atlas.find(fullOverride)};}
@@ -115,6 +122,7 @@ public final class DirectMechanicalBlock extends Block{
         public double displayRPM(){return Vars.net.client()?DirectMechanicalTelemetry.rpm(this):state.rpm();}
         public double displayTorque(){return Vars.net.client()?DirectMechanicalTelemetry.torque(this):supplied?state.torque():0;}
         public double displayStress(){return Vars.net.client()?DirectMechanicalTelemetry.stress(this):stress;}
+        public double renderedPhase(){return drawnPhase;}
         public double displayPhase(){return Vars.net.client()?DirectMechanicalTelemetry.phase(this):state.phase();}
         @Override public void draw(){
             if(source){Draw.rect(region,x,y);return;}

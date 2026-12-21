@@ -36,6 +36,7 @@ public final class MechanicalManager{
     private double simulationSeconds;
     private final Set<Node> legacyNodes=Collections.newSetFromMap(new IdentityHashMap<>());
     public long worldEpoch(){return epoch;}
+    public long ownerIdentity(Building b){var o=owners.get(b.pos());return o!=null&&o.building==b?o.incarnation:-1;}
     public double simulationSeconds(){return simulationSeconds;}
     private record Owner(Building building,long incarnation,int team,int rotation,List<Node> nodes){}
     public void install(){

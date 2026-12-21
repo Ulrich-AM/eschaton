@@ -22,12 +22,14 @@ public final class DirectMechanicalTelemetry{
     private static final long interval=200_000_000L,expiry=1_500_000_000L;
     private static final Map<Player,Request> requests=new IdentityHashMap<>();
     private record Request(long world,long seq,long time){}
-    private record Member(DirectChainState state,int stress,int team,int axis){}
+    private record Member(DirectChainState state,int stress,int team,int axis,long owner){}
     private static final Map<Building,Member> samples=new IdentityHashMap<>();
     private static final Map<Integer,Building> expected=new HashMap<>();
+    private static final Map<Building,Long> owners=new IdentityHashMap<>();
     private static final List<DirectChainState> clocks=new ArrayList<>();
     private static long world,sequence,lastRequest,lastSample,serverEpoch=-1;
     private static String[] chunks;
+    private static double lastTimestamp;
     private static boolean waiting,installed;
     private DirectMechanicalTelemetry(){}
     public static void install(){
@@ -41,9 +43,9 @@ public final class DirectMechanicalTelemetry{
     }
     private static void reset(){
         world++;lastRequest=lastSample=0;serverEpoch=-1;waiting=false;chunks=null;
-        requests.clear();samples.clear();clocks.clear();expected.clear();
+        requests.clear();samples.clear();clocks.clear();expected.clear();owners.clear();lastTimestamp=0;
     }
-    public static void removed(Building b){samples.remove(b);expected.remove(b.pos(),b);}
+    public static void removed(Building b){samples.remove(b);owners.remove(b);expected.remove(b.pos(),b);}
     private static boolean live(Building b){return b!=null&&b.isValid()&&Vars.world.build(b.pos())==b;}
     private static boolean shaft(Building b){return b instanceof DirectMechanicalProvider p&&!p.directSource();}
     private static void update(){
@@ -78,14 +80,14 @@ public final class DirectMechanicalTelemetry{
                 if(++count>=limit)break;
             }
             var bytes=new ByteArrayOutputStream();var data=new DataOutputStream(bytes);
-            data.writeInt(1);data.writeLong(MechanicalManager.instance.worldEpoch());data.writeDouble(MechanicalManager.instance.simulationSeconds());
+            data.writeInt(2);data.writeLong(MechanicalManager.instance.worldEpoch());data.writeDouble(MechanicalManager.instance.simulationSeconds());
             data.writeInt(grouped.size());
             for(var entry:grouped.entrySet()){
                 entry.getKey().write(new Writes(data));
                 data.writeInt(entry.getValue().size());
                 for(Building b:entry.getValue()){
                     var provider=(DirectMechanicalProvider)b;
-                    data.writeInt(b.pos());data.writeByte(b.rotation&1);data.writeByte(provider.directStress());
+                    data.writeInt(b.pos());data.writeByte(b.rotation&1);data.writeByte(provider.directStress());data.writeLong(MechanicalManager.instance.ownerIdentity(b));
                 }
             }
             String encoded=Base64.getEncoder().encodeToString(bytes.toByteArray());
@@ -108,9 +110,9 @@ public final class DirectMechanicalTelemetry{
             for(String chunk:chunks)if(chunk==null)return;
             var raw=Base64.getDecoder().decode(String.join("",chunks));
             var data=new DataInputStream(new ByteArrayInputStream(raw));
-            if(data.readInt()!=1)return;
+            if(data.readInt()!=2)return;
             long epoch=data.readLong();double timestamp=data.readDouble();
-            if(epoch<0||epoch<serverEpoch||!Double.isFinite(timestamp)||timestamp<0)return;
+            if(epoch<0||epoch<serverEpoch||!Double.isFinite(timestamp)||timestamp<0||(epoch==serverEpoch&&timestamp<lastTimestamp))return;
             int groups=data.readInt(),count=0;if(groups<0||groups>limit)return;
             var next=new IdentityHashMap<Building,Member>();var nextClocks=new ArrayList<DirectChainState>();
             Set<Integer> positions=new HashSet<>();
@@ -119,16 +121,18 @@ public final class DirectMechanicalTelemetry{
                 int members=data.readInt();if(members<1||members>limit-count)return;
                 count+=members;nextClocks.add(state);
                 for(int j=0;j<members;j++){
-                    int pos=data.readInt(),axis=data.readUnsignedByte(),stress=data.readUnsignedByte();
-                    if(!positions.add(pos)||axis>1||stress>40||(state.connected()?stress==0:stress!=0))return;
+                    int pos=data.readInt(),axis=data.readUnsignedByte(),stress=data.readUnsignedByte();long owner=data.readLong();
+                    if(owner<0||!positions.add(pos)||axis>1||stress>40||(state.connected()?stress==0:stress!=0))return;
                     Building b=expected.get(pos);
                     if(live(b)&&shaft(b)&&b.team==Vars.player.team()&&(b.rotation&1)==axis&&!b.inFogTo(Vars.player.team()))
-                        next.put(b,new Member(state,stress,b.team.id,axis));
+                        if(epoch!=serverEpoch||owner>=owners.getOrDefault(b,-1L))next.put(b,new Member(state,stress,b.team.id,axis,owner));
                 }
             }
             if(data.available()!=0)return;
+            if(epoch!=serverEpoch)owners.clear();
+            for(var entry:next.entrySet())owners.put(entry.getKey(),entry.getValue().owner);
             samples.clear();samples.putAll(next);clocks.clear();clocks.addAll(nextClocks);
-            serverEpoch=epoch;lastSample=System.nanoTime();waiting=false;chunks=null;
+            serverEpoch=epoch;lastTimestamp=timestamp;lastSample=System.nanoTime();waiting=false;chunks=null;
         }catch(IOException|RuntimeException ignored){waiting=false;chunks=null;}
     }
     private static Member sample(Building b){

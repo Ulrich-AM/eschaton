@@ -48,6 +48,14 @@ public final class DirectNativeChecks{
         assertEquals(40,source.health);assertFalse(source.rotate);assertSame(BuildVisibility.sandboxOnly,source.buildVisibility);
         assertEquals(0,DirectMechanicalBlock.visualRotation(0),0);assertEquals(0,DirectMechanicalBlock.visualRotation(2),0);
         assertEquals(-90,DirectMechanicalBlock.visualRotation(1),0);assertEquals(-90,DirectMechanicalBlock.visualRotation(3),0);
+        for(int rot=0;rot<4;rot++){
+            var plan=new mindustry.entities.units.BuildPlan(3+rot,8,rot,shaft);shaft.onNewPlan(plan);
+            assertEquals((rot&1)==0?0:3,plan.rotation);
+            mindustry.world.Build.beginPlace(null,shaft,Team.sharded,3+rot,8,rot,null);
+            var c=Vars.world.tile(3+rot,8).build;
+            assertTrue(c instanceof mindustry.world.blocks.ConstructBlock.ConstructBuild);
+            assertEquals((rot&1)==0?0:3,c.rotation);
+        }
         var isolated=place(5,5,shaft,0);var s=place(10,10,source,0);step(1);
         assertEquals(0,isolated.directStress());near(0,isolated.displayRPM());near(0,isolated.displayPhase());near(0,isolated.displayTorque());
         s.configured(null,"-25.3,40.5");near(-25.3,s.directRPM());near(40.5,s.directTorque());

@@ -25,7 +25,8 @@ public final class DirectChainState{
     public double elapsed(){return elapsed;}
     private double interpolate(double a,double b){
         if(elapsed>=duration)return b;
-        double u=elapsed/duration;return a+(b-a)*u*u*(3-2*u);
+        double u=elapsed/duration,s=u*u*(3-2*u);
+        return Math.max(Math.min(a,b),Math.min(Math.max(a,b),a+(b-a)*s));
     }
     private static double integral(double u){return u*u*u*(1-u*.5);}
     public void retarget(double rpm,double torque){

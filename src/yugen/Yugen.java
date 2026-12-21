@@ -14,6 +14,7 @@ public class Yugen extends Mod{
         var shaft=(yugen.world.blocks.mechanical.DirectMechanicalBlock)yugen.content.YugenBlocks.crudeDriveshaft;
         shaft.loadAssembly();
         IndustrialSimulation.install();
+        yugen.testing.InitialMechanicalSmoke.install();
         if(!mindustry.Vars.headless)arc.Events.on(mindustry.game.EventType.ClientLoadEvent.class,e->{
             shaft.prepareRenderer();
             if(!shaft.region.found()||!shaft.fullIcon.found())throw new IllegalStateException("missing driveshaft artwork");
