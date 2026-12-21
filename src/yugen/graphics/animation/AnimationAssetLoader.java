@@ -29,7 +29,11 @@ public final class AnimationAssetLoader{
     }
 
     public static AnimationAssembly loadAssembly(String filename){
-        return parseAssembly(readModAsset(filename), filename);
+        return parseAssembly(readModAsset(filename),filename,id->{
+            if(!id.matches("[A-Za-z0-9_-]+"))throw new IllegalArgumentException("invalid prism reference "+id);
+            var mod=mindustry.Vars.mods.getMod("yugen");
+            return yugen.graphics.parts3d.Part3DAssetLoader.load(mod.root.child("parts3d").child(id+".json"));
+        });
     }
 
     public static AnimationClip loadClip(String filename, AnimationAssembly assembly){
@@ -40,7 +44,7 @@ public final class AnimationAssetLoader{
         try{
             JsonValue result = new JsonReader().parse(source);
             if(result == null || !result.isObject()) throw new IllegalArgumentException("root must be an object");
-            if(result.getInt("schemaVersion", -1) != 1 && result.getInt("schemaVersion", -1) != 2){
+            if(result.getInt("schemaVersion", -1) != 1 && result.getInt("schemaVersion", -1) != 2 && result.getInt("schemaVersion", -1) != 3){
                 throw new IllegalArgumentException("unsupported schemaVersion " + result.getInt("schemaVersion", -1));
             }
             return result;
@@ -64,6 +68,10 @@ public final class AnimationAssetLoader{
     }
 
     public static AnimationAssembly parseAssembly(String text, String filename){
+        return parseAssembly(text,filename,id->{throw new IllegalArgumentException("missing prism resolver for "+id);});
+    }
+
+    public static AnimationAssembly parseAssembly(String text,String filename,java.util.function.Function<String,yugen.graphics.parts3d.Part3DDefinition> resolver){
         try{
             JsonValue root = json(text, filename);
             if(!"assembly".equals(requiredString(root, "type", filename))){
@@ -94,22 +102,36 @@ public final class AnimationAssetLoader{
                     throw new IllegalArgumentException(name + ": unknown parent " + parent);
                 }
                 String type = raw.getString("kind", "sprite");
-                if(!type.equals("sprite")){
+                boolean spatial=root.getInt("schemaVersion")==3;
+                yugen.graphics.parts3d.Part3DDefinition prism=null;
+                if(spatial&&type.equals("prism")){
+                    String reference=requiredString(raw,"definition",name);
+                    if(!reference.matches("[A-Za-z0-9_-]+"))throw new IllegalArgumentException(name+": invalid prism reference");
+                    prism=resolver.apply(reference);
+                    if(prism==null||!reference.equals(prism.id))throw new IllegalArgumentException(name+": missing or mismatched prism "+reference);
+                }else if(!type.equals("sprite")){
                     throw new IllegalArgumentException(name + ": unsupported part kind " + type);
                 }
                 float[] rest=null;
                 String textureTarget=null;
-                if(raw.has("properties")||raw.has("textureTarget")){
-                    if(root.getInt("schemaVersion")!=2)throw new IllegalArgumentException(name+": appearance fields require schemaVersion 2");
+                if(spatial||raw.has("properties")||raw.has("textureTarget")){
+                    if(root.getInt("schemaVersion")<2)throw new IllegalArgumentException(name+": appearance fields require schemaVersion 2");
                     AnimationProperty[] properties=AnimationProperty.freeze();
                     rest=new float[properties.length];
                     for(AnimationProperty p:properties)rest[p.ordinal()]=p.defaultValue;
+                    if(prism!=null){
+                        rest[AnimationProperty.z.ordinal()]=(float)(prism.position.z()/prism.pixelsPerWorldUnit);
+                        rest[AnimationProperty.rotationX.ordinal()]=(float)prism.rotation.x();
+                        rest[AnimationProperty.rotationY.ordinal()]=(float)prism.rotation.y();
+                        rest[AnimationProperty.scaleZ.ordinal()]=(float)prism.scale.z();
+                        rest[AnimationProperty.layerOffset.ordinal()]=(float)prism.layerOffset;
+                    }
                     if(raw.has("properties")){
                         JsonValue fields=raw.require("properties");
                         if(!fields.isObject())throw new IllegalArgumentException(name+": properties must be an object");
                         for(JsonValue value:fields){
                             AnimationProperty p=AnimationProperty.parse(value.name);
-                            if(p.ordinal()<6||!value.isNumber())throw new IllegalArgumentException(name+": invalid extra rest property "+value.name);
+                            if(p.ordinal()<6||!value.isNumber()||(!spatial&&p.ordinal()>10)||(prism!=null&&p==AnimationProperty.textureBlend))throw new IllegalArgumentException(name+": invalid extra rest property "+value.name);
                             rest[p.ordinal()]=value.asFloat();
                         }
                     }
@@ -117,20 +139,21 @@ public final class AnimationAssetLoader{
                 }
                 parsed[i] = new AnimationAssembly.Part(
                     name,
-                    requiredString(raw, "sprite", name),
+                    prism==null?requiredString(raw, "sprite", name):null,
                     parentIndex,
                     raw.getInt("drawOrder", 0),
-                    raw.getFloat("x", 0f),
-                    raw.getFloat("y", 0f),
-                    raw.getFloat("pivotX", 0f),
-                    raw.getFloat("pivotY", 0f),
-                    raw.getFloat("rotation", 0f),
-                    raw.getFloat("scaleX", 1f),
-                    raw.getFloat("scaleY", 1f),
-                    raw.getFloat("opacity", 1f),
-                    raw.require("width").asFloat(),
-                    raw.require("height").asFloat(),
-                    raw.getBoolean("mirrorX", false),textureTarget,rest
+                    raw.getFloat("x",prism==null?0f:(float)(prism.position.x()/prism.pixelsPerWorldUnit)),
+                    raw.getFloat("y",prism==null?0f:(float)(prism.position.y()/prism.pixelsPerWorldUnit)),
+                    raw.getFloat("pivotX",prism==null?0f:(float)(prism.pivot.x()/prism.pixelsPerWorldUnit)),
+                    raw.getFloat("pivotY",prism==null?0f:(float)(prism.pivot.y()/prism.pixelsPerWorldUnit)),
+                    raw.getFloat("rotation",prism==null?0f:(float)prism.rotation.z()),
+                    raw.getFloat("scaleX",prism==null?1f:(float)prism.scale.x()),
+                    raw.getFloat("scaleY",prism==null?1f:(float)prism.scale.y()),
+                    raw.getFloat("opacity",prism==null?1f:(float)prism.opacity),
+                    prism==null?raw.require("width").asFloat():1f,
+                    prism==null?raw.require("height").asFloat():1f,
+                    raw.getBoolean("mirrorX", false),textureTarget,rest,prism,
+                    raw.getFloat("pivotZ",prism==null?0f:(float)(prism.pivot.z()/prism.pixelsPerWorldUnit))
                 );
             }
             return new AnimationAssembly(id, parsed);
@@ -206,7 +229,8 @@ public final class AnimationAssetLoader{
                     k++;
                 }
 
-                boolean extended=root.getInt("schemaVersion")==2;
+                boolean extended=root.getInt("schemaVersion")>=2;
+                if(!assembly.part(part).supports(property)||(root.getInt("schemaVersion")<3&&property.ordinal()>10))throw new IllegalArgumentException("unsupported track property "+property);
                 if(!extended && (track.has("segments") || track.has("rotationMode") || interpolation.ordinal()>2 || property.ordinal()>5)){
                     throw new IllegalArgumentException("extended track requires schemaVersion 2");
                 }

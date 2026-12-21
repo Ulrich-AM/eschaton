@@ -12,6 +12,8 @@ import java.util.Map;
 public final class AnimationAssembly{
     public static final class Part{
         public final String id, sprite, textureTarget;
+        public final yugen.graphics.parts3d.Part3DDefinition prism;
+        public final float pivotZ;
         private final float[] restValues;
         public final int parent, drawOrder;
         public final float x, y, pivotX, pivotY, rotation, scaleX, scaleY, opacity, width, height;
@@ -25,6 +27,15 @@ public final class AnimationAssembly{
 
         public Part(String id,String sprite,int parent,int drawOrder,float x,float y,float pivotX,float pivotY,float rotation,
                     float scaleX,float scaleY,float opacity,float width,float height,boolean mirrorX,String textureTarget,float[] restValues){
+            this(id,sprite,parent,drawOrder,x,y,pivotX,pivotY,rotation,scaleX,scaleY,opacity,width,height,mirrorX,textureTarget,restValues,null,0);
+        }
+
+        public Part(String id,String sprite,int parent,int drawOrder,float x,float y,float pivotX,float pivotY,float rotation,
+                    float scaleX,float scaleY,float opacity,float width,float height,boolean mirrorX,String textureTarget,float[] restValues,
+                    yugen.graphics.parts3d.Part3DDefinition prism,float pivotZ){
+            this.prism=prism;this.pivotZ=pivotZ;
+            if(!Float.isFinite(pivotZ))throw new IllegalArgumentException(id+": invalid pivotZ");
+            if(prism!=null&&textureTarget!=null)throw new IllegalArgumentException(id+": prism texture targets unsupported");
             this.textureTarget=textureTarget;
             this.restValues=restValues==null?null:restValues.clone();
             if(textureTarget!=null&&textureTarget.trim().isEmpty())throw new IllegalArgumentException(id+": empty texture target");
@@ -52,7 +63,7 @@ public final class AnimationAssembly{
             if(id == null || !id.matches("[A-Za-z][A-Za-z0-9_-]*")){
                 throw new IllegalArgumentException("invalid part id: " + id);
             }
-            if(sprite == null || sprite.trim().isEmpty()) throw new IllegalArgumentException(id + ": missing sprite");
+            if(prism==null && (sprite == null || sprite.trim().isEmpty())) throw new IllegalArgumentException(id + ": missing sprite");
             for(float v : new float[]{x, y, pivotX, pivotY, rotation, scaleX, scaleY, opacity, width, height}){
                 if(!Float.isFinite(v)) throw new IllegalArgumentException(id + ": nonfinite transform");
             }
@@ -60,6 +71,8 @@ public final class AnimationAssembly{
                 throw new IllegalArgumentException(id + ": invalid size scale or opacity");
             }
         }
+
+        public boolean supports(AnimationProperty property){return prism==null||property!=AnimationProperty.textureBlend;}
 
         public float rest(AnimationProperty property){
             if(property==AnimationProperty.x)return x;

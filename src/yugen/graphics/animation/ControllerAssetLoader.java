@@ -54,7 +54,7 @@ public final class ControllerAssetLoader{
                            AnimationParameters.Definition parameters,Function<String,String> readClip){
         try{
             JsonValue root=new JsonReader().parse(text);
-            if(!root.isObject()||root.getInt("schemaVersion",-1)!=2||!"controller".equals(root.getString("type",""))){
+            if(!root.isObject()||(root.getInt("schemaVersion",-1)!=2&&root.getInt("schemaVersion",-1)!=3)||!"controller".equals(root.getString("type",""))){
                 throw new IllegalArgumentException("expected schemaVersion 2 controller");
             }
             String id=string(root,"id");

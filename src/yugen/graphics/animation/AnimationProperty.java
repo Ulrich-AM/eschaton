@@ -24,7 +24,12 @@ public final class AnimationProperty{
         tintR=register("tintR",1f,Domain.unit,Additive.offset),
         tintG=register("tintG",1f,Domain.unit,Additive.offset),
         tintB=register("tintB",1f,Domain.unit,Additive.offset),
-        textureBlend=register("textureBlend",0f,Domain.unit,Additive.offset);
+        textureBlend=register("textureBlend",0f,Domain.unit,Additive.offset),
+        z=register("z",0f,Domain.free,Additive.offset),
+        rotationX=register("rotationX",0f,Domain.free,Additive.offset),
+        rotationY=register("rotationY",0f,Domain.free,Additive.offset),
+        scaleZ=register("scaleZ",1f,Domain.nonnegative,Additive.ratio),
+        layerOffset=register("layerOffset",0f,Domain.free,Additive.offset);
 
     private final String name;
     private final int ordinal;
@@ -54,11 +59,12 @@ public final class AnimationProperty{
     }
     public static synchronized AnimationProperty[] values(){return registry.values().toArray(new AnimationProperty[0]);}
     public static synchronized AnimationProperty parse(String name){
-        AnimationProperty p=registry.get(name);
+        AnimationProperty p=registry.get("rotationZ".equals(name)?"rotation":name);
         if(p==null)throw new IllegalArgumentException("unknown animation property: "+name);
         return p;
     }
 
+    public boolean angular(){return this==rotation||this==rotationX||this==rotationY;}
     public int ordinal(){return ordinal;}
     public String name(){return name;}
     public boolean discrete(){return domain==Domain.discrete;}

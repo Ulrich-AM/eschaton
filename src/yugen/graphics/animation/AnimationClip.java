@@ -71,7 +71,7 @@ public final class AnimationClip{
                 }
                 property.validate(values[i]);
                 previous = time;
-                if(i>0 && property==AnimationProperty.rotation && rotationMode==RotationMode.shortest){
+                if(i>0 && property.angular() && rotationMode==RotationMode.shortest){
                     double difference=(double)values[i]-this.values[i-1];
                     this.values[i]=this.values[i-1]+(float)(((difference+180d)%360d+360d)%360d-180d);
                 }
@@ -82,7 +82,9 @@ public final class AnimationClip{
             return frames[frames.length - 1];
         }
 
-        public float sample(float frame){
+        public float sample(float frame){return (float)samplePrecise(frame);}
+
+        public double samplePrecise(float frame){
             if(!Float.isFinite(frame))throw new IllegalArgumentException("nonfinite keyframe sample");
             if(frame <= frames[0]) return values[0];
             int last = frames.length - 1;
@@ -97,7 +99,7 @@ public final class AnimationClip{
             float t = (frame - frames[low]) / (frames[high] - frames[low]);
             if(property.discrete()) return values[low];
             t=curves[low].evaluate(t);
-            return (float)((1d-t)*values[low]+t*values[high]);
+            return (1d-t)*values[low]+t*values[high];
         }
     }
 

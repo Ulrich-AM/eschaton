@@ -12,7 +12,7 @@ Baseline: e6c44da26b14a6e2800b88f82a6bec40a6880aad. Compile Mindustry v160 / Jav
 
 ## Asset schema and coordinates
 
-See the complete example in demo/parts3d/parts3d/diagnostic-prism.json. Version 1 accepts rectangularPrism only; all listed fields required; face texture optionally overrides the root texture. Outline color is RGB or RGBA hex. Length X, width Y, height Z. X east, Y north, Z toward camera. Authoring pixels divided by pixelsPerWorldUnit; UV is independent source-image pixel boundaries, upper-left origin. Positive right-handed degrees. Vertex indices: 0 ---; 1 +--; 2 ++-; 3 -+-; 4 --+; 5 +-+; 6 +++; 7 -++. Each sign denotes the corresponding half dimension along XYZ.
+See the complete example in demo/parts3d/parts3d/diagnostic-prism.json. Version 1 accepts rectangularPrism only; geometry length, width, height and pixelsPerWorldUnit are optional; other listed fields required; face texture optionally overrides the root texture. Outline color is RGB or RGBA hex. Length X, width Y, height Z. X east, Y north, Z toward camera. Authoring pixels divided by pixelsPerWorldUnit; UV is independent source-image pixel boundaries, upper-left origin. Positive right-handed degrees. Vertex indices: 0 ---; 1 +--; 2 ++-; 3 -+-; 4 --+; 5 +-+; 6 +++; 7 -++. Each sign denotes the corresponding half dimension along XYZ.
 
 | Face | Vertex order | Normal |
 |---|---|---|
@@ -24,6 +24,16 @@ See the complete example in demo/parts3d/parts3d/diagnostic-prism.json. Version 
 | negativeZ | 0 3 2 1 | -Z |
 
 Four UV pairs correspond to those vertices in that exact order. Native quad submission reverses winding while preserving pairs. Arbitrary non-affine UVs may show a diagonal interpolation discontinuity. Atlas conversion interpolates region u/u2 and v/v2 by source width/height; rejects trimmed, rotated and flipped atlas regions. No UV inset or global filter change. Pad islands where needed.
+
+## Automatic geometry dimensions
+
+Version 1 definitions may omit any of geometry.length, geometry.width and geometry.height. Omitted dimensions are inferred once during loading from corresponding UV edges using the permanent face vertex order above. The default pixelsPerWorldUnit is 4 (32 authoring pixels per 8-world-unit tile). An explicit positive scale overrides this default.
+
+For each inferred axis, the loader checks the two opposite edges on each of the four incident faces (eight measurements total). Edge lengths are Euclidean distances in original source pixels, not UV island bounding boxes or texture canvas dimensions. Rotated, mirrored, shared and independently textured UV regions are supported. Directed opposite edges must agree, and adjacent edges must be perpendicular. Length and vector agreement use max(1e-6 authoring pixels, 1e-6 times the larger edge length); normalized perpendicularity uses 1e-6. Zero-length, nonrectangular, distorted or inconsistent mappings are rejected for affected inferred axes. This is deliberately conservative: a skewed face may require both of its geometric dimensions to be supplied manually.
+
+The first validated measurement is retained; incompatible measurements are never averaged. An explicit dimension bypasses inference for that axis, without changing UVs; other omitted axes still require valid measurements. Fully manual definitions retain their previous behavior, including nonrectangular UV mappings.
+
+Example: fully automatic geometry is {"type":"rectangularPrism"}; a length override is {"type":"rectangularPrism","length":28}. A 32 px cube resolves to 8 world units per axis; a 16 px cube resolves to 4. The rotating driveshaft demo uses six 16 x 16 mapped faces and therefore resolves to 16 x 16 x 16 authoring pixels regardless of its 32 x 16 texture canvas. The resolved Vec is stored in the existing immutable definition, not recomputed at draw time.
 
 ## Runtime
 
@@ -37,7 +47,7 @@ Part3DRotor advances RPM * ticks / 10 degrees; bounded double phase, signed spee
 
 Run ./gradlew test parts3dDemoJar. Install build/libs/eschaton-parts3d-demo.jar instead of normal ESCHATON (same internal mod name). Place Procedural Prism Diagnostic in sandbox, rotate cardinally. Two independent prisms share the same definition; the first rotates longitudinally with outline, second uses offset pivot, XYZ rotation and shading. Existing sprites are reused as diagnostics, not final art. Production JAR excludes demo entry point and definition. Existing industrial and animation source untouched.
 
-For actual driveshaft integration supply an untrimmed UV image under assets/sprites/parts, JSON under assets/parts3d, six face UV pairs, dimensions, pixelsPerWorldUnit, pivot, position, layer and stationary/foreground sprites. Keep corners unchanged until separate geometry is authored. Cosmetic RPM is not authoritative; network phase synchronization is deferred. High RPM can alias, especially square cross-sections.
+For actual driveshaft integration supply an untrimmed UV image under assets/sprites/parts, JSON under assets/parts3d, six face UV pairs, optional dimension and pixelsPerWorldUnit overrides, pivot, position, layer and stationary/foreground sprites. Keep corners unchanged until separate geometry is authored. Cosmetic RPM is not authoritative; network phase synchronization is deferred. High RPM can alias, especially square cross-sections.
 
 ## Limitations and validation
 
