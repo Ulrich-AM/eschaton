@@ -46,18 +46,18 @@ public class NativeIndustrialTest{
                 Core.settings.setDataDirectory(dir);Vars.headless=true;Vars.net=new Net(null);Vars.tree=new FileTree();
                 Vars.init();
                 Vars.world=new World(){@Override public float getDarkness(int x,int y){return 0;}};
-                Vars.content.createBaseContent();yugen.content.YugenLiquids.load();YugenBlocks.load();
+                Vars.content.createBaseContent();yugen.content.YugenLiquids.load();YugenBlocks.load();yugen.systems.mechanical.DirectNativeChecks.register();
                 add(Vars.logic=new Logic());add(Vars.netServer=new NetServer());
                 Vars.content.init();IndustrialSimulation.install();
             }
             @Override public void init(){
                 try{
-                    super.init();exercise();industrialLoop();industrialFaults();completed.complete(null);
+                    super.init();exercise();industrialLoop();industrialFaults();yugen.systems.mechanical.DirectNativeChecks.run();completed.complete(null);
                 }catch(Throwable t){completed.completeExceptionally(t);}
                 finally{Thread.currentThread().interrupt();}
             }
         },completed::completeExceptionally);
-        try{completed.get(45,TimeUnit.SECONDS);}
+        try{completed.get(90,TimeUnit.SECONDS);}
         finally{dir.deleteDirectory();}
     }
     private Building place(int x,int y,Block block){

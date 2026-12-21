@@ -141,3 +141,10 @@ Phase 1 and Phase 2 are implemented under `src/yugen/graphics/animation/`. The s
 - resolve prism UV dimensions at asset load and preserve explicit geometry overrides; share immutable definitions and prepared renderer resources
 - keep mechanical RPM and external phase as generic animator inputs; do not access industrial simulation from rendering or animation
 - preserve framed cosmetic-state fallback and document layout changes in docs/animation-parts3d-integration.md
+
+## initial direct mechanical transmission
+
+- keep sandbox direct transmission separate from legacy demand and consumed work while reusing the authoritative manager and topology
+- share one source channel phase and buildup state across connected shafts; animator consumes external phase without integrating gameplay motion
+- collect all conflict and overload victims before native destruction and preserve unrelated networks
+- preserve existing identifiers and original artwork; hide unfinished content rather than deleting reusable systems

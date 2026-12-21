@@ -266,3 +266,8 @@ Each phase independently testable, no dependence on unfinished later phase. Run 
 - No rotational inertia/flywheels, advanced thermodynamics, temperature/condensation, mixing/reactions, advanced fluid machines, electrical conversion/motors, intermediate gear blocks, overlay/animation production, sprites/descriptions, balancing, campaign or rectangular footprint design. Interfaces permit later extensions without merging energy systems.
 
 Final review: one owner per resource, one authoritative coordinator, no allocation in efficiency queries, no native liquid module shadow, no double power distribution, finite source budget, no work from failed/stale routes, conserved paired transfers, explicit conversion/discard ledger, stable logical junction independence, no premature generic energy abstraction. Phase 0 supplies an engineering contract and numerical reference, not a production implementation. Phase 1 can begin only after developer review of provisional policy choices.
+
+
+## Initial direct sandbox transmission
+
+The initial visible mechanical content uses direct sandbox transmission rather than demand-derived mechanical work. See [initial-mechanical-content.md](initial-mechanical-content.md). The legacy energy-conserving solver remains independent, and unfinished legacy content is hidden in the initial test configuration.
