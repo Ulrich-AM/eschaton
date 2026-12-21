@@ -88,6 +88,7 @@ public final class AnimationAssembly{
     public final String id;
     private final Part[] parts;
     private final int[] transformOrder, renderOrder;
+    private final boolean[] inheritRootRotation;
     private final Map<String, Integer> ids = new HashMap<>();
 
     public AnimationAssembly(String id, Part[] source){
@@ -115,6 +116,11 @@ public final class AnimationAssembly{
         int[] state = new int[parts.length], cursor = {0};
         for(int i = 0; i < parts.length; i++) visit(i, state, cursor);
 
+        inheritRootRotation=new boolean[parts.length];
+        for(int i:transformOrder){
+            Part part=parts[i];
+            inheritRootRotation[i]=part.parent>=0?inheritRootRotation[part.parent]:part.prism==null||part.prism.inheritBuildingRotation;
+        }
         renderOrder = new int[parts.length];
         for(int i = 0; i < parts.length; i++) renderOrder[i] = i;
 
@@ -155,6 +161,8 @@ public final class AnimationAssembly{
     public int transformIndex(int order){
         return transformOrder[order];
     }
+
+    public boolean inheritsRootRotation(int part){return inheritRootRotation[part];}
 
     public int renderIndex(int order){
         return renderOrder[order];

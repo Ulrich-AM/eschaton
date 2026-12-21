@@ -70,10 +70,11 @@ public final class SpriteAnimationRenderer{
                 AnimationAssembly.Part part = assembly.part(i);
                 float layer=baseLayer+pose.get(i,AnimationProperty.layerOffset);
                 Draw.z(layer);
+                float rootCos=assembly.inheritsRootRotation(i)?co:1,rootSin=assembly.inheritsRootRotation(i)?si:0;
                 for(int col=0;col<4;col++){
                     float a=pose.matrix(i,0,col),b=pose.matrix(i,1,col);
-                    affine[col]=co*a-si*b;
-                    affine[4+col]=si*a+co*b;
+                    affine[col]=rootCos*a-rootSin*b;
+                    affine[4+col]=rootSin*a+rootCos*b;
                     affine[8+col]=pose.matrix(i,2,col);
                 }
                 affine[3]+=worldX;affine[7]+=worldY;

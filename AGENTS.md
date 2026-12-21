@@ -132,3 +132,12 @@ Phase 1 and Phase 2 are implemented under `src/yugen/graphics/animation/`. The s
 - external editor should support timeline scrubbing, keyframe curves, playback controls, and a preview viewport for actual sprite and mesh assemblies
 - retain regression tests for hinged playback, interruptions, reversal and multi-part composition
 - schema versions 1 and 2 and the documented production asset paths are implemented; the future editor language and 3d asset format remain undecided
+
+## unified spatial animation
+
+- use the animation controller as the sole owner of mixed sprite/prism animation time and rotation
+- preserve schema 1 and 2 sprite conventions; use schema 3 for mixed assemblies and spatial channels
+- resolve parent-child spatial affine matrices once per pose; keep world coordinates separate from native rendering layers
+- resolve prism UV dimensions at asset load and preserve explicit geometry overrides; share immutable definitions and prepared renderer resources
+- keep mechanical RPM and external phase as generic animator inputs; do not access industrial simulation from rendering or animation
+- preserve framed cosmetic-state fallback and document layout changes in docs/animation-parts3d-integration.md

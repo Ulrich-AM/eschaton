@@ -114,3 +114,6 @@ Passing Java tests and JAR packaging **does not** establish that these in-game s
 3. Copy the clip JSON and target its assembly and part IDs. Define fps, duration and ordered keyframes.
 4. For a simple block, load the assembly and clips once using a guarded loader called from both `Block.init` and `Block.load`, create a player per `Building`, call `advance(Time.delta)` in `updateTile`, and draw the stored pose with a shared sprite renderer.
 5. Do not put keyframes in Java and do not trigger gameplay actions based on animation frames. Use normal Mindustry building IO to serialize gameplay state.
+
+
+For schema 3 mixed sprite/prism assemblies, spatial properties and the controller payload version 2 compatibility policy, see [animation-parts3d-integration.md](animation-parts3d-integration.md). Legacy asset schemas remain supported.

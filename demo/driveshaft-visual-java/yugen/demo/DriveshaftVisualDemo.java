@@ -2,7 +2,6 @@ package yugen.demo;
 
 import arc.Core;
 import arc.Events;
-import arc.graphics.g2d.Draw;
 import arc.graphics.g2d.TextureRegion;
 import arc.util.Log;
 import arc.util.Time;
@@ -41,15 +40,18 @@ public class DriveshaftVisualDemo extends Mod{
         Log.info("ESCHATON DRIVESHAFT STRUCTURE PASSED");
         if(!Vars.headless)Events.on(ClientLoadEvent.class,e->{
             renderer=new SpriteAnimationRenderer(assembly);
-            shaft.foreground=Core.atlas.find("yugen-driveshaft-0");
+            var foreground=Core.atlas.find("yugen-driveshaft-0");
             var preview=Core.atlas.find("yugen-driveshaft-preview");
-            if(!shaft.foreground.found()||!preview.found()||shaft.foreground.width!=32||shaft.foreground.height!=32)
+            if(!foreground.found()||!preview.found()||foreground.width!=32||foreground.height!=32)
                 throw new IllegalStateException("missing or incorrectly sized driveshaft artwork");
+            var front=assembly.part(assembly.index("foreground"));
+            if(Math.abs(front.width-foreground.width*foreground.scl())>1e-5||
+                Math.abs(front.height-foreground.height*foreground.scl())>1e-5)
+                throw new IllegalStateException("foreground assembly size differs from native sprite size");
             Log.info("ESCHATON DRIVESHAFT ATLAS PASSED");
         });
     }
     public class ShaftBlock extends Block{
-        TextureRegion foreground;
         public ShaftBlock(String name){
             super(name);
             size=1;health=100;update=true;rotate=true;destructible=true;
