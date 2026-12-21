@@ -1,0 +1,8 @@
+name: "yugen"
+displayName: "ESCHATON Rotating Driveshaft Demo"
+author: "Ulrich-AM"
+main: "yugen.demo.DriveshaftVisualDemo"
+description: "Isolated cosmetic rotating driveshaft."
+version: "0.4.0-driveshaft-visual-demo.1"
+minGameVersion: "160.3"
+java: true
