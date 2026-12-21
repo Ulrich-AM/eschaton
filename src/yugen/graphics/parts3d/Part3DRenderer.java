@@ -33,7 +33,7 @@ public final class Part3DRenderer{
         atlas=Core.atlas;
         for(Side side:sides){
             int i=side.ordinal();Face face=definition.face(side);
-            var region=atlas.find(face.texture());
+            arc.graphics.g2d.TextureRegion region=atlas.find(face.texture());
             if(region==null||!region.found()||region.texture==null)throw new IllegalArgumentException(definition.id+" "+side+": missing texture "+face.texture());
             if(!(region instanceof AtlasRegion a)||a.rotate||a.offsetX!=0||a.offsetY!=0||
                 a.originalWidth!=a.width||a.originalHeight!=a.height||a.u>a.u2||a.v>a.v2)
