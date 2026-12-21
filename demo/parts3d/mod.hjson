@@ -1,0 +1,8 @@
+name: "yugen"
+displayName: "ESCHATON Procedural 3D Demo"
+author: "Ulrich-AM"
+main: "yugen.demo.Parts3DDemo"
+description: "Isolated procedural prism rendering diagnostic."
+version: "0.4.0-parts3d-demo.1"
+minGameVersion: "160.3"
+java: true

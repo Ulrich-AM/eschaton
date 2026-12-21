@@ -159,3 +159,20 @@ tasks.register<Jar>("mechanicalDemoJar"){
     }
     from("demo/mechanical-transportation")
 }
+
+
+val parts3dDemo by sourceSets.creating{
+    java.setSrcDirs(listOf("demo/parts3d-java"))
+    compileClasspath += sourceSets.main.get().output + configurations.compileClasspath.get()
+    runtimeClasspath += output + compileClasspath
+}
+
+tasks.register<Jar>("parts3dDemoJar"){
+    dependsOn(tasks.jar,parts3dDemo.classesTaskName)
+    archiveFileName.set("eschaton-parts3d-demo.jar")
+    from(tasks.jar.map{zipTree(it.archiveFile.get().asFile)}){
+        exclude("mod.hjson","bundles/bundle.properties")
+    }
+    from(parts3dDemo.output)
+    from("demo/parts3d")
+}
