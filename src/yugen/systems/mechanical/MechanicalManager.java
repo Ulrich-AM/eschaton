@@ -21,6 +21,9 @@ public final class MechanicalManager{
     private final Map<Integer,Owner> owners=new HashMap<>();
     private final Set<Building> pending=Collections.newSetFromMap(new IdentityHashMap<>());
     private final MechanicalTopology topology=new MechanicalTopology();
+    private final DirectTransmission direct=new DirectTransmission();
+    private final Set<Building> connectionChanges=Collections.newSetFromMap(new IdentityHashMap<>());
+    private boolean loading;
     private boolean installed,dirty=true;
     private long transaction;
     private double workBudget,committedWork,productiveWork;
@@ -36,14 +39,14 @@ public final class MechanicalManager{
         Events.on(WorldLoadBeginEvent.class,e->reset());
         Events.on(ResetEvent.class,e->reset());
         Events.on(WorldLoadEvent.class,e->{
-            reset();
+            reset();loading=true;
             for(var tile:Vars.world.tiles)if(tile.build instanceof MechanicalProvider && tile.build.tile==tile)changed(tile.build);
         });
         Events.on(BuildRotateEvent.class,e->changed(e.build));
         Events.on(BuildTeamChangeEvent.class,e->changed(e.build));
 
     }
-    public void reset(){owners.clear();pending.clear();removed.clear();topology.rebuild(List.of());epoch++;dirty=true;rebuilds=0;workBudget=committedWork=productiveWork=0;}
+    public void reset(){owners.clear();pending.clear();removed.clear();topology.rebuild(List.of());direct.reset();connectionChanges.clear();loading=false;epoch++;dirty=true;rebuilds=0;workBudget=committedWork=productiveWork=0;}
     private void invalidate(){
         //dirty publication is guarded separately from the current transaction predictions
         dirty=true;
@@ -51,12 +54,13 @@ public final class MechanicalManager{
     public void changed(Building b){
         if(b instanceof MechanicalProvider){
             Owner o=b.tile==null?null:owners.get(b.pos());
-            if(o==null||o.building!=b||o.team!=b.team.id||o.rotation!=b.rotation){pending.add(b);invalidate();}
+            if(o==null||o.building!=b||o.team!=b.team.id||o.rotation!=rotation(b)){pending.add(b);if(!loading)connectionChanges.add(b);invalidate();}
         }
     }
     public void removed(Building b){
         pending.remove(b);removed.add(b);invalidate();
     }
+    private int rotation(Building b){return b instanceof DirectMechanicalProvider p?p.mechanicalRotation():b.rotation;}
     private boolean live(Building b){return b.tile!=null&&b.isValid()&&Vars.world.build(b.pos())==b;}
     public void update(){
         if(Vars.net.client()||!Vars.state.isGame()||Vars.state.isPaused()||Vars.state.isEditor()||Vars.world.isGenerating()||!Float.isFinite(Time.delta)||Time.delta<=0)return;
@@ -67,6 +71,22 @@ public final class MechanicalManager{
     public void step(double seconds){
         if(Vars.net.client()||!Double.isFinite(seconds)||seconds<=0)return;
         workBudget=committedWork=productiveWork=0;
+        reconcile();
+        //resolve conflicts before advancing either direct or legacy values
+        for(int round=0;round<4&&!direct.conflicts().isEmpty();round++){
+            destroyDirect(direct.conflicts());reconcile();
+        }
+        var directFailures=direct.advance(seconds);
+        solveLegacy(seconds);
+        destroyDirect(directFailures);
+        if(!directFailures.isEmpty())reconcile();
+    }
+    private void destroyDirect(List<Building> failures){
+        Set<Building> unique=Collections.newSetFromMap(new IdentityHashMap<>());
+        for(Building b:failures)if(b instanceof DirectMechanicalProvider p&&!p.directSource()&&live(b)&&owners.get(b.pos())!=null&&owners.get(b.pos()).building==b)unique.add(b);
+        for(Building b:unique)if(live(b))b.kill();
+    }
+    private void reconcile(){
         for(Building b:removed){
             Owner o=owners.get(b.pos());
             if(o!=null&&o.building==b)owners.remove(b.pos());
@@ -80,23 +100,29 @@ public final class MechanicalManager{
         for(Building b:pending){
             if(!live(b))continue;
             Owner old=owners.get(b.pos());
-            if(old!=null&&old.building==b&&old.team==b.team.id&&old.rotation==b.rotation)continue;
+            if(old!=null&&old.building==b&&old.team==b.team.id&&old.rotation==rotation(b))continue;
             MechanicalProvider p=(MechanicalProvider)b;List<Node> nodes=new ArrayList<>();long id=++incarnation;
             MechanicalTopology.validateDefinitions(b.block.size,p.mechanicalChannels());
             for(Definition d:p.mechanicalChannels())nodes.add(new Node(new Key(epoch,b.tileX(),b.tileY(),d.index()),id,b.block.size,p.mechanicalRotation(),b.team.id,d));
-            owners.put(b.pos(),new Owner(b,id,b.team.id,b.rotation,nodes));dirty=true;
+            owners.put(b.pos(),new Owner(b,id,b.team.id,rotation(b),nodes));dirty=true;
         }
         pending.clear();
-        for(Owner o:owners.values())((MechanicalProvider)o.building).beginMechanicalStep();
-        for(Owner o:owners.values())for(Node n:o.nodes){
+        if(dirty){
+            List<Node> all=new ArrayList<>();Map<Node,Building> directNodes=new IdentityHashMap<>();
+            for(Owner o:owners.values())for(Node n:o.nodes){if(o.building instanceof DirectMechanicalProvider)directNodes.put(n,o.building);else all.add(n);}
+            topology.rebuild(all);direct.rebuild(directNodes,connectionChanges);connectionChanges.clear();loading=false;dirty=false;rebuilds++;
+        }
+    }
+    public List<Building> directBuildings(){
+        List<Building> list=new ArrayList<>();for(Owner o:owners.values())if(o.building instanceof DirectMechanicalProvider&&live(o.building))list.add(o.building);return list;
+    }
+    private void solveLegacy(double seconds){
+        for(Owner o:owners.values())if(!(o.building instanceof DirectMechanicalProvider))((MechanicalProvider)o.building).beginMechanicalStep();
+        for(Owner o:owners.values())if(!(o.building instanceof DirectMechanicalProvider))for(Node n:o.nodes){
             MechanicalProvider provider=(MechanicalProvider)o.building;
             n.capability=n.definition.role()==Role.source?provider.mechanicalCapability(n.definition.index(),seconds):new Capability(0,0,0,false);
             n.demand=n.definition.role()==Role.consumer?provider.mechanicalDemand(n.definition.index()):new Demand(false,0,0,0,0);
             n.torqueWeight=provider.torqueStressWeight();n.rpmWeight=provider.rpmStressWeight();
-        }
-        if(dirty){
-            List<Node> all=new ArrayList<>();for(Owner o:owners.values())all.addAll(o.nodes);
-            topology.rebuild(all);dirty=false;rebuilds++;
         }
         long id=++transaction;
         var failures=MechanicalSolver.solve(topology,seconds,id);
@@ -143,7 +169,7 @@ public final class MechanicalManager{
     public Result result(Building b,int channel){
         if(Vars.net.client()||dirty||!live(b))return new Result(Status.pending,0,0,0);
         Owner o=owners.get(b.pos());
-        if(o!=null&&o.building==b&&o.team==b.team.id&&o.rotation==b.rotation)
+        if(o!=null&&o.building==b&&o.team==b.team.id&&o.rotation==rotation(b))
             for(Node n:o.nodes)if(n.definition.index()==channel)return n.result();
         return new Result(Status.stale,0,0,0);
     }
