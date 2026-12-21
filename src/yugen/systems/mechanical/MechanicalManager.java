@@ -58,7 +58,7 @@ public final class MechanicalManager{
         }
     }
     public void removed(Building b){
-        pending.remove(b);removed.add(b);invalidate();
+        pending.remove(b);connectionChanges.remove(b);removed.add(b);invalidate();
     }
     private int rotation(Building b){return b instanceof DirectMechanicalProvider p?p.mechanicalRotation():b.rotation;}
     private boolean live(Building b){return b.tile!=null&&b.isValid()&&Vars.world.build(b.pos())==b;}
@@ -95,7 +95,7 @@ public final class MechanicalManager{
         for(Iterator<Owner> it=owners.values().iterator();it.hasNext();){
             Owner o=it.next();Building b=o.building;
             if(!live(b)){it.remove();invalidate();}
-            else if(o.team!=b.team.id||o.rotation!=b.rotation){pending.add(b);invalidate();}
+            else if(o.team!=b.team.id||o.rotation!=rotation(b)){pending.add(b);if(!loading)connectionChanges.add(b);invalidate();}
         }
         for(Building b:pending){
             if(!live(b))continue;

@@ -1,8 +1,8 @@
 name: "yugen"
-displayName: "ESCHATON"
+displayName: "ESCHATON Initial Mechanical Test"
 author: "Ulrich-AM"
 main: "yugen.Yugen"
 description: "ESCHATON, a Java-based Mindustry mod focused on interconnected industrial systems and distinct factions."
-version: "0.4.0-alpha.2"
+version: "0.4.0-initial-mechanical.1"
 minGameVersion: "160.3"
 java: true

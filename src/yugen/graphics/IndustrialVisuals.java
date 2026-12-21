@@ -27,7 +27,7 @@ import java.util.Locale;
 public final class IndustrialVisuals{
     private IndustrialVisuals(){}
     private static final ThreadLocal<DecimalFormat> format=ThreadLocal.withInitial(()->new DecimalFormat("0.#",DecimalFormatSymbols.getInstance(Locale.ROOT)));
-    public static String number(double n){return Double.isFinite(n)?format.get().format(n==0?0:n):"?";}
+    public static String number(double n){return Double.isFinite(n)?format.get().format(Math.abs(n)<0.05?0:n):"?";}
     public static String name(Fluid f){
         if(f==null)return Core.bundle.get("eschaton.empty","Empty");
         var liquid=Vars.content.liquids().find(l->l.name.equals(f.name()));

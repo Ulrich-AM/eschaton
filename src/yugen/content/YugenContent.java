@@ -9,7 +9,7 @@ public final class YugenContent{
         YugenLiquids.load();
         YugenStatusEffects.load();
         YugenUnitTypes.load();
-        YugenBlocks.load();
+        YugenBlocks.load(true);
         YugenTechTree.load();
     }
 }
