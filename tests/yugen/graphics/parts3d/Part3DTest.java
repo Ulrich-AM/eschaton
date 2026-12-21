@@ -66,6 +66,20 @@ class Part3DTest{
         r.setRpm(-60);r.advance(5,true);near(60,r.angle());r.advance(5,false);near(30,r.angle());
         r.advance(10,false);near(330,r.angle());
     }
+    @Test void packagedZipAsset() throws Exception{
+        Path zip=Files.createTempFile("parts3d-fixture",".jar");
+        try{
+            try(var out=new java.util.zip.ZipOutputStream(Files.newOutputStream(zip))){
+                out.putNextEntry(new java.util.zip.ZipEntry("parts3d/diagnostic-prism.json"));
+                out.write(json().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                out.closeEntry();
+            }
+            var root=new arc.files.ZipFi(new arc.files.Fi(zip.toFile()));
+            try{
+                assertEquals("diagnostic-prism",Part3DAssetLoader.load(root.child("parts3d").child("diagnostic-prism.json")).id);
+            }finally{root.delete();}
+        }finally{Files.deleteIfExists(zip);}
+    }
     @Test void invalidAssets() throws Exception{
         String j=json();
         assertThrows(IllegalArgumentException.class,()->Part3DAssetLoader.parse(j.replace("\"version\": 1","\"version\": 2")));

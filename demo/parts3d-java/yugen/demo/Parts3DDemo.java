@@ -22,7 +22,7 @@ public class Parts3DDemo extends Mod{
     private Part3DRenderer renderer;
     @Override public void loadContent(){
         var mod=Vars.mods.getMod(getClass());
-        definition=Part3DAssetLoader.load(mod.root.child("parts3d/diagnostic-prism.json"));
+        definition=Part3DAssetLoader.load(mod.root.child("parts3d").child("diagnostic-prism.json"));
         renderer=new Part3DRenderer(definition);
         new DiagnosticBlock("parts3d-diagnostic");
     }
