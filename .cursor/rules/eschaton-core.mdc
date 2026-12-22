@@ -1,0 +1,14 @@
+---
+description: ESCHATON identity, source priority, and change discipline for every task
+alwaysApply: true
+---
+
+# ESCHATON core
+
+The public name is ESCHATON. Java packages, the mod id, and internal identifiers stay `yugen` until an explicit migration. Read `AGENTS.md` for comment style, file overviews, and package placement. These rules point at that file; they do not replace it.
+
+Authority order for behavior: current ESCHATON source and Gradle config, then the version-matched Mindustry source, then the version-matched Arc source, then signatures in the compiled dependency jar, then repository docs, then official modding docs, then other mods. When a document and the source disagree, record the discrepancy and follow the source for what the game does today. Do not invent an API because another engine has a similar name.
+
+Keep Mindustry and Arc checkouts outside this repository. Do not edit them and do not vendor their jars into the mod. Current pins are in `build.gradle.kts` and `docs/eschaton-developer-guide.md`.
+
+Gameplay changes stay small. Put registration in `src/yugen/content`, shared simulation in `src/yugen/systems`, and block-specific behavior in `src/yugen/world/blocks`. Update a file's `//--- STUFF ---` overview when its responsibilities change. Do not report a feature as done because a class or a green compile exists. State what was executed and what was not.
