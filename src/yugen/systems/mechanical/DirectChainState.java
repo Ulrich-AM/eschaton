@@ -16,7 +16,7 @@ public final class DirectChainState{
         return Double.isFinite(rpm)&&Math.abs(rpm)<=limit&&Double.isFinite(torque)&&torque>=0&&torque<=limit;
     }
     public double rpm(){return interpolate(initialRPM,targetRPM);}
-    public double torque(){return interpolate(initialTorque,targetTorque);}
+    public double torque(){return rpm()==0?0:interpolate(initialTorque,targetTorque);}
     public double phase(){return phase;}
     public boolean connected(){return connected;}
     public boolean used(){return used;}
@@ -31,6 +31,7 @@ public final class DirectChainState{
     private static double integral(double u){return u*u*u*(1-u*.5);}
     public void retarget(double rpm,double torque){
         if(!valid(rpm,torque))throw new IllegalArgumentException("invalid direct transmission target");
+        if(rpm==0)torque=0;
         if(rpm==targetRPM&&torque==targetTorque)return;
         initialRPM=rpm();initialTorque=torque();targetRPM=rpm;targetTorque=torque;elapsed=0;
     }

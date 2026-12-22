@@ -65,7 +65,7 @@ public final class MechanicalManager{
     public void removed(Building b){
         pending.remove(b);connectionChanges.remove(b);if(!Vars.net.client())removed.add(b);invalidate();
     }
-    private int rotation(Building b){return b instanceof DirectMechanicalProvider p?p.mechanicalRotation():b.rotation;}
+    private int rotation(Building b){return b instanceof DirectMechanicalProvider p?p.topologyShape():b.rotation;}
     private boolean live(Building b){return b.tile!=null&&b.isValid()&&Vars.world.build(b.pos())==b;}
     public void update(){
         if(Vars.net.client()||!Vars.state.isGame()||Vars.state.isPaused()||Vars.state.isEditor()||Vars.world.isGenerating()||!Float.isFinite(Time.delta)||Time.delta<=0)return;

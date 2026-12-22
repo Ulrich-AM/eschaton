@@ -49,6 +49,10 @@ public final class SpriteAnimationRenderer{
     public boolean ready(){return atlas!=null&&atlas==Core.atlas;}
     public void draw(AnimationPose pose, float worldX, float worldY){draw(pose,worldX,worldY,0,Draw.z());}
     public void draw(AnimationPose pose,float worldX,float worldY,float rootDegrees,float baseLayer){
+        draw(pose,worldX,worldY,rootDegrees,baseLayer,false);
+    }
+    public void drawPrisms(AnimationPose pose,float worldX,float worldY,float rootDegrees,float baseLayer){draw(pose,worldX,worldY,rootDegrees,baseLayer,true);}
+    private void draw(AnimationPose pose,float worldX,float worldY,float rootDegrees,float baseLayer,boolean prismsOnly){
         if(pose.assembly != assembly){
             throw new IllegalArgumentException("pose belongs to a different animation assembly");
         }
@@ -83,6 +87,7 @@ public final class SpriteAnimationRenderer{
                     prisms[i].drawAffine(affine,layer,opacity);
                     continue;
                 }
+                if(prismsOnly)continue;
                 float left = -part.width * 0.5f - part.pivotX;
                 float right = part.width * 0.5f - part.pivotX;
                 float bottom = -part.height * 0.5f - part.pivotY;
@@ -108,9 +113,9 @@ public final class SpriteAnimationRenderer{
                       float a,float b,float c,float d,float left,float right,float bottom,float top){
         Draw.color(pose.get(i,AnimationProperty.tintR),pose.get(i,AnimationProperty.tintG),pose.get(i,AnimationProperty.tintB),opacity);
         Fill.quad(region,
-            x+a*left+b*bottom,y+c*left+d*bottom,
             x+a*left+b*top,y+c*left+d*top,
-            x+a*right+b*top,y+c*right+d*top,
-            x+a*right+b*bottom,y+c*right+d*bottom);
+            x+a*left+b*bottom,y+c*left+d*bottom,
+            x+a*right+b*bottom,y+c*right+d*bottom,
+            x+a*right+b*top,y+c*right+d*top);
     }
 }

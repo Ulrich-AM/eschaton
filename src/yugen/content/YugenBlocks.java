@@ -42,7 +42,7 @@ public final class YugenBlocks{
             requirements(Category.production,ItemStack.with(Items.copper,10));
         }};
         if(initial){
-            for(Block b:new Block[]{crudeSplitter,crudeJunction,mechanicalTestConsumer,crudeCrankDrill,crudePipe,
+            for(Block b:new Block[]{crudeConveyor,crudeSplitter,crudeJunction,mechanicalTestConsumer,crudeCrankDrill,crudePipe,
                 pressureTestSource,pressureTestSink,crudeSteamGenerator,crudeManualPump,crudeGearbox})b.buildVisibility=BuildVisibility.hidden;
         }
     }

@@ -4,10 +4,7 @@
   "texture": "yugen-driveshaft-0-part",
   "pixelsPerWorldUnit": 4,
   "geometry": {
-    "type": "rectangularPrism",
-    "length": 28,
-    "width": 28,
-    "height": 28
+    "type": "rectangularPrism"
   },
   "transform": {
     "position": [

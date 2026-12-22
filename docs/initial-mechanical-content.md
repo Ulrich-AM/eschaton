@@ -25,3 +25,7 @@ Revision 3 source writes targets plus four transition states. Connected shaft wr
 ## Validation
 
 Run ./gradlew test jar. DirectChainStateTest covers numerical easing and phase, and DirectNativeChecks runs inside the existing native headless harness, including placement, chain membership, conflict/overload, native save/load and CPU workload samples on independent valid chains. Existing industrial tests remain. No additional mechanical blocks or production release.
+
+## Revision 2
+
+The crude conveyor is hidden, mechanical ratings are 70 absolute RPM, 50 torque and 65 stress. Torque is zero at zero RPM. The production prism infers 16 pixels on each axis from UVs. Corner selection uses two perpendicular facing neighbors when a straight route is not present, with a maximum of two ports; existing corner PNGs are used. The source configuration has a black background and ratings use the native Mechanical stat category. The unified sprite renderer corrects vertically inverted UV submission.

@@ -29,7 +29,7 @@ class DirectChainStateTest{
     }
     @Test void independentValuesAndResidual(){
         var s=new DirectChainState();s.attach(45);s.retarget(0,50);s.advance(2);
-        assertEquals(50,s.torque(),0);assertEquals(45,s.phase(),0);
+        assertEquals(0,s.torque(),0);assertEquals(45,s.phase(),0);
         s.retarget(-30,0);s.advance(2);assertEquals(-30,s.rpm(),0);assertEquals(225,s.phase(),eps);
         var residual=DirectChainState.residual(s.rpm(),s.phase());s.detach();
         assertFalse(residual.connected());assertEquals(0,residual.torque(),0);assertEquals(-30,residual.rpm(),0);

@@ -42,7 +42,7 @@ final class DirectTransmission{
                 active.add(state);
                 for(int i=0;i<shafts.size();i++)provider(shafts.get(i)).directBind(state,i+1,true);
                 chains.add(new Chain(source,state,List.copyOf(shafts)));
-            }else if(component.status()==Status.unpowered){
+            }else if(component.status()==Status.unpowered||component.status()==Status.cycle){
                 DirectChainState state=null;
                 for(Node node:nodes){
                     var p=provider(buildings.get(node));
@@ -101,7 +101,7 @@ final class DirectTransmission{
             state.retarget(c.source.directRPM(),c.source.directTorque());
             state.advance(seconds);
             for(int i=0;i<c.shafts.size();i++){
-                if(i+1>40||Math.abs(state.rpm())>100||state.torque()>80){failures.add(c.shafts.get(i));break;}
+                if(i+1>65||Math.abs(state.rpm())>70||state.torque()>50){failures.add(c.shafts.get(i));break;}
             }
         }
         for(var s:residuals)s.advance(seconds);

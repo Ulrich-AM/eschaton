@@ -87,7 +87,7 @@ public final class DirectMechanicalTelemetry{
                 data.writeInt(entry.getValue().size());
                 for(Building b:entry.getValue()){
                     var provider=(DirectMechanicalProvider)b;
-                    data.writeInt(b.pos());data.writeByte(b.rotation&1);data.writeByte(provider.directStress());data.writeLong(MechanicalManager.instance.ownerIdentity(b));
+                    data.writeInt(b.pos());data.writeByte(provider.topologyShape());data.writeByte(provider.directStress());data.writeLong(MechanicalManager.instance.ownerIdentity(b));
                 }
             }
             String encoded=Base64.getEncoder().encodeToString(bytes.toByteArray());
@@ -122,9 +122,9 @@ public final class DirectMechanicalTelemetry{
                 count+=members;nextClocks.add(state);
                 for(int j=0;j<members;j++){
                     int pos=data.readInt(),axis=data.readUnsignedByte(),stress=data.readUnsignedByte();long owner=data.readLong();
-                    if(owner<0||!positions.add(pos)||axis>1||stress>40||(state.connected()?stress==0:stress!=0))return;
+                    if(owner<0||!positions.add(pos)||axis>5||stress>65||(state.connected()?stress==0:stress!=0))return;
                     Building b=expected.get(pos);
-                    if(live(b)&&shaft(b)&&b.team==Vars.player.team()&&(b.rotation&1)==axis&&!b.inFogTo(Vars.player.team()))
+                    if(live(b)&&shaft(b)&&b.team==Vars.player.team()&&((DirectMechanicalProvider)b).topologyShape()==axis&&!b.inFogTo(Vars.player.team()))
                         if(epoch!=serverEpoch||owner>=owners.getOrDefault(b,-1L))next.put(b,new Member(state,stress,b.team.id,axis,owner));
                 }
             }
@@ -137,7 +137,7 @@ public final class DirectMechanicalTelemetry{
     }
     private static Member sample(Building b){
         var m=samples.get(b);
-        return m!=null&&Vars.player!=null&&b.team==Vars.player.team()&&b.team.id==m.team&&(b.rotation&1)==m.axis&&
+        return m!=null&&Vars.player!=null&&b.team==Vars.player.team()&&b.team.id==m.team&&((DirectMechanicalProvider)b).topologyShape()==m.axis&&
             live(b)&&!b.inFogTo(Vars.player.team())&&System.nanoTime()-lastSample<expiry?m:null;
     }
     public static double rpm(Building b){var m=sample(b);return m==null?Double.NaN:m.state.rpm();}

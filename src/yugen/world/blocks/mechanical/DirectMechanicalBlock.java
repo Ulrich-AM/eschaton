@@ -31,8 +31,14 @@ import java.util.List;
 import static yugen.systems.mechanical.MechanicalTopology.*;
 
 public final class DirectMechanicalBlock extends Block{
-    private static final Stat stressRating=new Stat("eschaton-maxstress"),rpmRating=new Stat("eschaton-maxrpm"),torqueRating=new Stat("eschaton-maxtorque"),buildup=new Stat("eschaton-buildup");
+    private static final StatCat mechanical=new StatCat("eschaton-mechanical");
+    private static final Stat stressRating=new Stat("eschaton-maxstress",mechanical),rpmRating=new Stat("eschaton-maxrpm",mechanical),torqueRating=new Stat("eschaton-maxtorque",mechanical),buildup=new Stat("eschaton-buildup",mechanical);
+    public static final int maxRPM=70,maxTorque=50,maxStress=65;
     public final boolean source;
+    //world-facing masks, indexed by straight axes then original corner sprite suffixes
+    private static final int[] masks={5,10,3,9,12,6};
+    private static final List<List<Definition>> layouts=java.util.Arrays.stream(masks).mapToObj(mask->List.of(new Definition(0,Role.transmission,java.util.stream.IntStream.range(0,4).filter(i->(mask&(1<<i))!=0).mapToObj(i->port(i,Direction.both)).toList(),1,1,maxTorque,maxRPM,maxStress,1))).toList();
+    private final TextureRegion[] corners=new TextureRegion[4];
     private final List<Definition> channels;
     private AnimationAssembly assembly;
     private AnimationController.Definition controller;
@@ -49,14 +55,14 @@ public final class DirectMechanicalBlock extends Block{
         }else{
             requirements(Category.distribution,ItemStack.with(Items.copper,1));
             buildTime=2.4f;buildCostMultiplier=1;
-            channels=List.of(new Definition(0,Role.transmission,List.of(port(0,Direction.both),port(2,Direction.both)),1,1,80,100,40,1));
+            channels=List.of(new Definition(0,Role.transmission,List.of(port(0,Direction.both),port(2,Direction.both)),1,1,maxTorque,maxRPM,maxStress,1));
         }
         fullOverride=source?"yugen-placeholder-1x1":"yugen-driveshaft-preview";
         buildType=DirectBuild::new;
     }
     private static Port port(int face,Direction direction){return new Port(0,0,face,direction);}
     private static Definition sourceChannel(int face){
-        return new Definition(face,Role.source,List.of(port(face,Direction.output)),0,1,DirectChainState.limit,DirectChainState.limit,40,0);
+        return new Definition(face,Role.source,List.of(port(face,Direction.output)),0,1,DirectChainState.limit,DirectChainState.limit,maxStress,0);
     }
     public void loadAssembly(){
         if(source)return;
@@ -67,6 +73,10 @@ public final class DirectMechanicalBlock extends Block{
     public void prepareRenderer(){
         if(source||Vars.headless)return;
         renderer=new SpriteAnimationRenderer(assembly);
+        for(int i=0;i<4;i++){
+            corners[i]=Core.atlas.find("yugen-driveshaft-"+(i+1));
+            if(!corners[i].found())throw new IllegalStateException("missing corner sprite "+(i+1));
+        }
     }
     public static float visualRotation(int rotation){return (rotation&1)==0?0:-90;}
     private static int canonicalRotation(int rotation){return (rotation&1)==0?0:3;}
@@ -85,16 +95,17 @@ public final class DirectMechanicalBlock extends Block{
     @Override public void setStats(){
         super.setStats();
         if(!source){
-            stats.add(stressRating,40,StatUnit.none);stats.add(rpmRating,100,StatUnit.none);
-            stats.add(torqueRating,80,StatUnit.none);stats.add(buildup,2,StatUnit.seconds);
+            stats.useCategories=true;
+            stats.add(stressRating,maxStress,StatUnit.none);stats.add(rpmRating,maxRPM,StatUnit.none);
+            stats.add(torqueRating,maxTorque,StatUnit.none);stats.add(buildup,2,StatUnit.seconds);
         }
     }
     @Override public void setBars(){
         super.setBars();
         if(source)return;
-        addBar("stress",(DirectBuild b)->new Bar(()->"Stress",()->Color.orange,()->fraction(b.displayStress(),40)));
-        addBar("rpm",(DirectBuild b)->new Bar(()->"RPM: "+IndustrialVisuals.number(b.displayRPM()),()->Color.sky,()->fraction(Math.abs(b.displayRPM()),100)));
-        addBar("torque",(DirectBuild b)->new Bar(()->"Torque: "+IndustrialVisuals.number(b.displayTorque()),()->Color.sky,()->fraction(b.displayTorque(),80)));
+        addBar("stress",(DirectBuild b)->new Bar(()->"Stress",()->Color.orange,()->fraction(b.displayStress(),maxStress)));
+        addBar("rpm",(DirectBuild b)->new Bar(()->"RPM: "+IndustrialVisuals.number(b.displayRPM()),()->Color.sky,()->fraction(Math.abs(b.displayRPM()),maxRPM)));
+        addBar("torque",(DirectBuild b)->new Bar(()->"Torque: "+IndustrialVisuals.number(b.displayTorque()),()->Color.sky,()->fraction(b.displayTorque(),maxTorque)));
     }
     private static float fraction(double v,double maximum){return Double.isFinite(v)?(float)Math.max(0,Math.min(1,v/maximum)):0;}
     public class DirectBuild extends Building implements DirectMechanicalProvider{
@@ -114,8 +125,21 @@ public final class DirectMechanicalBlock extends Block{
         @Override public boolean directSupplied(){return supplied;}
         @Override public int directStress(){return stress;}
         @Override public void directBind(DirectChainState state,int stress,boolean supplied){this.state=state;this.stress=stress;this.supplied=supplied;}
-        @Override public List<Definition> mechanicalChannels(){return DirectMechanicalBlock.this.channels;}
-        @Override public int mechanicalRotation(){return source?0:rotation&1;}
+        @Override public List<Definition> mechanicalChannels(){return source?DirectMechanicalBlock.this.channels:layouts.get(shape());}
+        @Override public int mechanicalRotation(){return 0;}
+        @Override public int topologyShape(){return source?0:shape();}
+        //prefer a straight route if present; otherwise join two perpendicular facing neighbors
+        public int shape(){
+            int straight=rotation&1,mask=0;
+            if(tile==null||source)return straight;
+            for(int i=0;i<4;i++){
+                Building b=Vars.world.build(tileX()+arc.math.geom.Geometry.d4x(i),tileY()+arc.math.geom.Geometry.d4y(i));
+                if(b instanceof DirectBuild other&&other.team==team&&(other.directSource()||((other.rotation&1)==(i&1))))mask|=1<<i;
+            }
+            if((mask&masks[straight])==masks[straight])return straight;
+            for(int i=2;i<masks.length;i++)if(mask==masks[i])return i;
+            return straight;
+        }
         @Override public void created(){super.created();MechanicalManager.instance.changed(this);}
         @Override public void onProximityUpdate(){super.onProximityUpdate();MechanicalManager.instance.changed(this);}
         @Override public void onRemoved(){MechanicalManager.instance.removed(this);DirectMechanicalTelemetry.removed(this);super.onRemoved();}
@@ -130,7 +154,14 @@ public final class DirectMechanicalBlock extends Block{
             if(animator==null)animator=new AnimationController(controller);
             double phase=displayPhase();
             if(Double.isFinite(phase)&&phase!=drawnPhase){animator.setExternalPhase("spin",0,phase);drawnPhase=phase;}
-            renderer.draw(animator.pose,x,y,visualRotation(rotation),Layer.block);
+            int shape=shape();
+            if(shape<2)renderer.draw(animator.pose,x,y,visualRotation(rotation),Layer.block);
+            else{
+                renderer.drawPrisms(animator.pose,x,y,visualRotation(rotation),Layer.block);
+                float z=Draw.z();
+                try{Draw.z(Layer.block+.02f);Draw.rect(corners[shape-2],x,y);}
+                finally{Draw.z(z);}
+            }
         }
         public boolean apply(String value){
             if(!source||value==null||value.length()>80)return false;
@@ -145,6 +176,7 @@ public final class DirectMechanicalBlock extends Block{
         @Override public Object config(){return source?targetRPM+","+targetTorque:null;}
         @Override public void buildConfiguration(Table table){
             if(!source)return;
+            table.background(mindustry.gen.Tex.black);
             table.add("RPM");var rpm=table.field(Double.toString(targetRPM),s->{}).width(110).get();table.row();
             table.add("Torque");var torque=table.field(Double.toString(targetTorque),s->{}).width(110).get();table.row();
             table.button("Apply",()->configure(rpm.getText()+","+torque.getText())).colspan(2);

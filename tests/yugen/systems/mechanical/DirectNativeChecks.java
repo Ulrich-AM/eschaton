@@ -39,7 +39,7 @@ public final class DirectNativeChecks{
     private static void dead(DirectBuild b){assertNotSame(b,Vars.world.build(b.pos()));}
     private static void clear(int x,int y){Vars.world.tile(x,y).setBlock(Blocks.air);}
     public static void run() throws Exception{
-        statsAndConfig();connectivityAndBuildup();stressAndOverload();conflicts();persistence();performance();
+        statsAndConfig();connectivityAndBuildup();corners();stressAndOverload();conflicts();persistence();performance();
     }
     private static void statsAndConfig(){
         world(32,32);
@@ -71,16 +71,16 @@ public final class DirectNativeChecks{
         var east=place(21,20,shaft,2);var east2=place(22,20,shaft,0);
         var west=place(19,20,shaft,0);var north=place(20,21,shaft,3);var south=place(20,19,shaft,1);
         var perpendicular=place(23,20,shaft,1);var enemy=place(20,22,shaft,1,Team.crux);
-        s.apply("100,80");step(1);
-        for(var b:new DirectBuild[]{east,east2,west,north,south}){near(50,b.displayRPM());near(40,b.displayTorque());}
+        s.apply("70,50");step(1);
+        for(var b:new DirectBuild[]{east,east2,west,north,south}){near(35,b.displayRPM());near(25,b.displayTorque());}
         assertEquals(1,east.directStress());assertEquals(2,east2.directStress());same(east,east2);
         assertNotSame(east.directState(),west.directState());assertNotSame(north.directState(),south.directState());
         assertEquals(0,perpendicular.directStress());assertEquals(0,enemy.directStress());
         long rebuild=MechanicalManager.instance.rebuildCount();
         east.rotation=0;MechanicalManager.instance.changed(east);step(1);
-        assertEquals(rebuild,MechanicalManager.instance.rebuildCount());near(100,east.displayRPM());near(80,east.displayTorque());
+        assertEquals(rebuild,MechanicalManager.instance.rebuildCount());near(70,east.displayRPM());near(50,east.displayTorque());
         assertEquals(0,MechanicalManager.instance.committedWork(),0);
-        s.apply("-50.5,20.5");step(1);near(24.75,east.displayRPM());near(50.25,east.displayTorque());
+        s.apply("-50.5,20.5");step(1);near(9.75,east.displayRPM());near(35.25,east.displayTorque());
         step(1);near(-50.5,east.displayRPM());near(20.5,east.displayTorque());assertEquals(rebuild,MechanicalManager.instance.rebuildCount());
         //joining a disconnected segment adopts the source clock rather than averaging phases
         clear(23,20);var disconnected=place(24,20,shaft,0);disconnected.directBind(DirectChainState.residual(0,65),0,false);
@@ -90,7 +90,7 @@ public final class DirectNativeChecks{
         clear(23,20);step(.01);assertFalse(disconnected.directSupplied());near(0,disconnected.displayTorque());near(0,disconnected.displayStress());
         assertTrue(disconnected.displayRPM()<0);step(2);near(0,disconnected.displayRPM());
         double stopped=disconnected.displayPhase();step(2);near(stopped,disconnected.displayPhase());
-        s.apply("0,25.5");step(2);near(0,east.displayRPM());near(25.5,east.displayTorque());
+        s.apply("0,25.5");step(2);near(0,east.displayRPM());near(0,east.displayTorque());
         s.apply("35.5,0");step(2);near(35.5,east.displayRPM());near(0,east.displayTorque());
         s.apply("0,0");step(2);near(0,east.displayRPM());near(0,east.displayTorque());
         //explicit phase adoption examples
@@ -102,22 +102,30 @@ public final class DirectNativeChecks{
         disconnected.directBind(DirectChainState.residual(0,65),0,false);step(.01);
         bridge=place(7,5,shaft,0);step(.01);near(23,bridge.displayPhase());near(23,disconnected.displayPhase());same(first,disconnected);
     }
+    private static void corners(){
+        world(32,32);
+        var s=place(5,5,source,0);var a=place(6,5,shaft,0);
+        var turn=place(7,5,shaft,0);var b=place(7,6,shaft,1);var c=place(7,7,shaft,1);
+        s.apply("30,20");step(2);same(a,turn);same(turn,b);same(b,c);
+        assertEquals(4,c.directStress());near(30,c.displayRPM());near(20,c.displayTorque());
+        clear(7,6);step(.1);assertFalse(c.directSupplied());
+    }
     private static void stressAndOverload(){
-        world(64,24);var s=place(1,5,source,0);
-        DirectBuild[] b=new DirectBuild[43];for(int i=0;i<40;i++)b[i]=place(i+2,5,shaft,0);
-        step(.1);for(int i=0;i<40;i++){alive(b[i]);assertEquals(i+1,b[i].directStress());}
-        for(int i=40;i<43;i++)b[i]=place(i+2,5,shaft,0);
-        step(.1);dead(b[40]);alive(b[41]);alive(b[42]);near(0,b[41].displayStress());alive(s);
-        s.apply("100,80");step(2);alive(b[0]);near(100,b[0].displayRPM());near(80,b[0].displayTorque());
-        s.apply("-100,80");step(2);alive(b[0]);near(-100,b[0].displayRPM());
+        world(80,24);var s=place(1,5,source,0);
+        DirectBuild[] b=new DirectBuild[68];for(int i=0;i<65;i++)b[i]=place(i+2,5,shaft,0);
+        step(.1);for(int i=0;i<65;i++){alive(b[i]);assertEquals(i+1,b[i].directStress());}
+        for(int i=65;i<68;i++)b[i]=place(i+2,5,shaft,0);
+        step(.1);dead(b[65]);alive(b[66]);alive(b[67]);near(0,b[66].displayStress());alive(s);
+        s.apply("100,80");step(2);alive(b[0]);near(70,b[0].displayRPM());near(50,b[0].displayTorque());
+        s.apply("-70,50");step(2);alive(b[0]);near(-70,b[0].displayRPM());
         var independent=place(5,10,source,0);var independentShaft=place(6,10,shaft,0);
-        independent.apply("30,20");s.apply("-120,80");step(.1);
+        independent.apply("30,20");s.apply("-120,50");step(.1);
         dead(b[0]);alive(b[1]);alive(s);near(0,b[1].displayTorque());near(0,b[1].displayStress());alive(independentShaft);
         step(2);near(0,b[1].displayRPM());near(30,independentShaft.displayRPM());
         world(32,32);s=place(5,5,source,0);var a=place(6,5,shaft,0);var next=place(7,5,shaft,0);
         s.apply("120,0");step(1);alive(a);near(60,a.displayRPM());step(1);dead(a);alive(next);alive(s);
         world(32,32);s=place(5,5,source,0);a=place(6,5,shaft,0);next=place(7,5,shaft,0);
-        s.apply("0,81");step(1);alive(a);step(1);dead(a);alive(next);alive(s);
+        s.apply("30,51");step(1);alive(a);step(1);dead(a);alive(next);alive(s);
     }
     private static void conflicts(){
         world(32,32);var a=place(5,5,source,0);var b=place(9,5,source,0);
